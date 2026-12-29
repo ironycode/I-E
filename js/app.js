@@ -16,6 +16,7 @@ import {
   upsertVaultItem
 } from "./model.js";
 import { csvTemplate, exportCsv, importCsv } from "./csv.js";
+import { createChartOptions, normalizeChartOptions } from "./forecast.js";
 import { downloadText, escapeHtml, readFileText } from "./utils.js";
 import {
   renderApp,
@@ -64,6 +65,7 @@ const state = {
   session: null,
   mode: "local",
   currentView: "dashboard",
+  chart: createChartOptions(),
   auth: null,
   oneDrive: null,
   remoteETag: null,
@@ -246,6 +248,7 @@ async function pullRemote() {
   try {
     const data = await decryptWithSession(remote.envelope, state.session);
     state.vault = normalizeVault(data);
+    state.chart = createChartOptions();
     state.remoteETag = remote.eTag;
     state.conflict = null;
     state.dirty = false;
@@ -311,8 +314,12 @@ async function handleItemSubmit() {
     const collection = COLLECTIONS[type];
     const existing = id ? state.vault[collection].find(candidate => candidate.id === id) : null;
     const payload = { ...existing, ...data, id: id || undefined };
+    if (type === "savings" || type === "investments") {
+      payload.annualReturnRate = Number(data.annualReturnRate || 0) / 100;
+    }
     if (type === "properties") {
       payload.vacancyRate = Number(data.vacancyRate || 0) / 100;
+      payload.annualGrowthRate = Number(data.annualGrowthRate || 0) / 100;
     }
     if (type === "investments") {
       payload.updatedAt = new Date().toISOString();
@@ -359,7 +366,7 @@ async function handleAction(action, element) {
   } else if (action === "back") {
     lock();
   } else if (action === "nav") {
-    if (Object.keys(COLLECTIONS).includes(view) || ["dashboard", "data"].includes(view)) {
+    if (Object.keys(COLLECTIONS).includes(view) || ["dashboard", "forecast", "data"].includes(view)) {
       state.currentView = view;
       state.syncMessage = "";
       render();
@@ -378,6 +385,9 @@ async function handleAction(action, element) {
     state.vault = recordSnapshot(state.vault);
     await persistAndRender();
     toast("Instantané enregistré.");
+  } else if (action === "chart-reset") {
+    state.chart = createChartOptions();
+    render();
   } else if (action === "export-csv" && CSV_TYPES.includes(type)) {
     downloadText(`i-e-${type}-${new Date().toISOString().slice(0, 10)}.csv`, exportCsv(state.vault, type), "text/csv;charset=utf-8");
   } else if (action === "csv-template" && CSV_TYPES.includes(type)) {
@@ -434,11 +444,31 @@ function lock(message = "Coffre verrouillé.") {
   state.editing = null;
   state.fileAction = null;
   state.currentView = "dashboard";
+  state.chart = createChartOptions();
   showWelcome("", message);
 }
 
 async function handleForm(form) {
   const data = Object.fromEntries(new FormData(form).entries());
+  if (form.dataset.form === "chart-controls") {
+    const accounts = {};
+    form.querySelectorAll("[data-chart-account]").forEach(input => {
+      accounts[input.dataset.chartAccount] = input.checked;
+    });
+    const types = {};
+    form.querySelectorAll("[data-chart-type]").forEach(input => {
+      types[input.dataset.chartType] = input.checked;
+    });
+    state.chart = normalizeChartOptions({
+      duration: data.duration,
+      mode: data.mode,
+      showGlobal: data.showGlobal === "on",
+      types,
+      accounts
+    });
+    render();
+    return;
+  }
   if (form.dataset.form === "create-vault") {
     if (data.passphrase !== data.confirmation) {
       throw new Error("Les deux phrases secrètes ne correspondent pas.");
@@ -449,6 +479,7 @@ async function handleForm(form) {
     );
     state.session = session;
     state.vault = createVault();
+    state.chart = createChartOptions();
     state.mode = data.mode;
     state.recoveryKey = recoveryKey;
     state.remoteETag = null;
@@ -468,6 +499,7 @@ async function handleForm(form) {
     const result = await decryptEnvelope(pending.envelope, credential);
     state.session = result.session;
     state.vault = normalizeVault(result.data);
+    state.chart = createChartOptions();
     state.mode = pending.mode;
     state.remoteETag = pending.eTag;
     state.pending = null;

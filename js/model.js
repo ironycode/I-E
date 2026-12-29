@@ -14,6 +14,10 @@ function number(value, fallback = 0, minimum = null) {
   return minimum === null ? parsed : Math.max(minimum, parsed);
 }
 
+function rate(value) {
+  return Math.min(1, Math.max(-1, number(value, 0)));
+}
+
 function identifier(value, prefix, used) {
   let id = text(value) || uniqueId(prefix);
   while (used.has(id)) {
@@ -38,6 +42,8 @@ function normalizeSavings(account, used, transactionUsed) {
     id: identifier(account?.id, "savings", used),
     name: text(account?.name, "Compte épargne"),
     balance: number(account?.balance),
+    annualReturnRate: rate(account?.annualReturnRate),
+    monthlyContribution: number(account?.monthlyContribution, 0, 0),
     goalAmount: number(account?.goalAmount, 0, 0),
     goalDate: text(account?.goalDate),
     transactions: Array.isArray(account?.transactions)
@@ -54,6 +60,7 @@ function normalizeInvestment(investment, used) {
     quantity: number(investment?.quantity, 0, 0),
     purchasePrice: number(investment?.purchasePrice, 0, 0),
     currentPrice: number(investment?.currentPrice, 0, 0),
+    annualReturnRate: rate(investment?.annualReturnRate),
     currency: text(investment?.currency, "EUR").toUpperCase().slice(0, 3) || "EUR",
     updatedAt: text(investment?.updatedAt, new Date().toISOString())
   };
@@ -68,12 +75,22 @@ function normalizeProperty(property, used) {
     purchasePrice: number(property?.purchasePrice, 0, 0),
     purchaseExpenses: number(property?.purchaseExpenses, 0, 0),
     currentValue: number(property?.currentValue, 0, 0),
+    annualGrowthRate: rate(property?.annualGrowthRate),
     loanAmount: number(property?.loanAmount, 0, 0),
     loanOutstanding: number(property?.loanOutstanding, 0, 0),
     monthlyLoanPayment: number(property?.monthlyLoanPayment, 0, 0),
     monthlyRent: number(property?.monthlyRent, 0, 0),
     monthlyCharges: number(property?.monthlyCharges, 0, 0),
     vacancyRate: Math.min(1, number(property?.vacancyRate, 0, 0))
+  };
+}
+
+function normalizeSnapshotAccount(account) {
+  return {
+    id: text(account?.id),
+    type: ["savings", "investments", "properties"].includes(account?.type) ? account.type : "savings",
+    name: text(account?.name, "Compte"),
+    value: number(account?.value)
   };
 }
 
@@ -84,7 +101,10 @@ function normalizeSnapshot(snapshot) {
     savings: number(snapshot?.savings),
     investments: number(snapshot?.investments),
     realEstate: number(snapshot?.realEstate),
-    debt: number(snapshot?.debt)
+    debt: number(snapshot?.debt),
+    ...(Array.isArray(snapshot?.accounts) ? {
+      accounts: snapshot.accounts.map(normalizeSnapshotAccount).filter(account => account.id)
+    } : {})
   };
 }
 
@@ -287,7 +307,22 @@ export function recordSnapshot(vault, date = new Date()) {
     savings: totals.savings,
     investments: totals.investments,
     realEstate: totals.realEstate,
-    debt: totals.debt
+    debt: totals.debt,
+    accounts: [
+      ...next.savings.map(account => ({ id: account.id, type: "savings", name: account.name, value: account.balance })),
+      ...next.investments.map(investment => ({
+        id: investment.id,
+        type: "investments",
+        name: investment.name,
+        value: calculateInvestment(investment).currentValue
+      })),
+      ...next.properties.map(property => ({
+        id: property.id,
+        type: "properties",
+        name: property.name,
+        value: calculateProperty(property).equity
+      }))
+    ]
   };
   const index = next.snapshots.findIndex(candidate => candidate.date === day);
   if (index === -1) {

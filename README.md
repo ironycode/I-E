@@ -16,10 +16,11 @@ La copie locale IndexedDB est optionnelle. Sur un poste partagé ou professionne
 ## Fonctionnalités
 
 - tableau de bord : actifs, dettes, patrimoine net, répartition et historique ;
-- comptes d’épargne, objectifs, versements et retraits ;
-- investissements : quantité, prix d’achat, prix actuel, performance et allocation ;
-- immobilier : valeur nette, crédits, loyers, charges, vacance, cash-flow, rendement et cash-on-cash ;
-- import/export CSV et modèles téléchargeables ;
+- comptes d’épargne, objectifs, versements et retraits, rendement annuel moyen et versement mensuel prévu pour la prévision ;
+- investissements : quantité, prix d’achat, prix actuel, performance, allocation et rendement annuel moyen pour la prévision ;
+- immobilier : valeur nette, crédits, loyers, charges, vacance, cash-flow, rendement, cash-on-cash et appréciation annuelle moyenne pour la prévision ;
+- page **Courbes & prévisions** : courbes SVG par compte et patrimoine global, filtres par type et par compte, historique, prévision ou vue combinée, durée réglable de 1 à 50 ans ;
+- import/export CSV et modèles téléchargeables, avec conservation des anciens fichiers et des nouvelles hypothèses de prévision ;
 - sauvegarde/restauration JSON chiffrée avec phrase secrète ou clé de récupération ;
 - transfert manuel entre postes via OneDrive, sans synchronisation automatique.
 
@@ -92,7 +93,9 @@ Les tests couvrent les calculs, le chiffrement et la récupération, les CSV, PK
 - `scripts/build-autonomous.mjs` : construction du fichier unique ;
 - `index.html`, `styles.css` : coquille statique et interface responsive ;
 - `js/app.js` : cycle de vie et interactions ;
-- `js/model.js` : modèle et calculs ;
+- `js/model.js` : modèle, calculs et instantanés détaillés par compte ;
+- `js/forecast.js` : projections, filtres et séries historiques ;
+- `js/charts.js` : rendu SVG autonome des courbes ;
 - `js/crypto.js` : chiffrement et encapsulation des clés ;
 - `js/microsoft.js`, `js/onedrive.js` : connecteur historique optionnel ;
 - `js/storage.js` : IndexedDB et stockage mémoire ;
@@ -112,3 +115,5 @@ Les tests couvrent les calculs, le chiffrement et la récupération, les CSV, PK
 ## Limites
 
 Prototype non audité indépendamment, sans connexion bancaire, sans cours automatiques, sans conversion de devises et sans fusion temps réel. Chaque coffre utilise une devise unique, EUR par défaut. Le mode autonome ne détecte pas les modifications concurrentes entre postes et dépend du comportement du navigateur en `file://`. Chromium est validé ; les autres navigateurs doivent être testés avec des données fictives. La récupération est impossible sans l’un des deux secrets.
+
+Les projections sont des hypothèses indicatives, pas des conseils financiers ni des mouvements bancaires automatiques. Les taux annuels sont bornés entre −100 % et +100 %, convertis en taux mensuels équivalents et composés mensuellement ; les versements d’épargne sont ajoutés en fin de mois. Fiscalité, inflation et amortissement des crédits ne sont pas modélisés. Pour l’immobilier, la valeur nette projetée déduit un capital restant dû constant et ne capitalise ni loyers ni charges. L’historique individuel nécessite des instantanés enregistrés avec la version actuelle ; les anciens instantanés alimentent seulement le total global non filtré. Dans un instantané détaillé, le total filtré additionne les comptes cochés présents, sans reconstituer les comptes absents ni créer de point si aucun n’y figure. En mode combiné, tout l’historique enregistré est affiché, la valeur actuelle sert de point de départ, puis la prévision porte sur la durée choisie.

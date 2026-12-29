@@ -38,6 +38,20 @@ Importez toujours la sauvegarde la plus récente **avant** de modifier les donn�
 
 Il n’y a ni synchronisation automatique, ni détection de conflit distant, ni fusion de deux historiques. Évitez de modifier le même coffre sur deux postes en parallèle et conservez plusieurs sauvegardes datées.
 
+## Courbes et prévisions
+
+La page **Courbes & prévisions** affiche chaque compte d’épargne, d’investissement et immobilier ainsi que le total des comptes cochés. Les filtres par type et par compte, le mode d’affichage et la durée de 1 à 50 ans se règlent dans le formulaire puis avec **Appliquer les filtres**.
+
+- **Historique seulement** utilise les instantanés enregistrés dans la période choisie. Sans instantané, l’application affiche une explication au lieu d’inventer une courbe.
+- **Prévision seulement** part de la valeur actuelle et projette la durée choisie.
+- **Historique + prévision** conserve tout l’historique enregistré, ajoute la valeur actuelle puis projette sur la durée choisie.
+
+Les nouveaux instantanés contiennent le détail de chaque compte. Les instantanés créés par une version antérieure n’ont pas ce détail : ils restent utilisables pour le patrimoine global non filtré, mais pas pour les courbes individuelles ou les totaux filtrés. Dans un instantané détaillé, le total filtré additionne les comptes cochés présents ; les comptes absents ne sont pas reconstitués et aucun point n’est créé si aucun compte coché n’y figure. Utilisez **Enregistrer l’état du jour** pour constituer progressivement l’historique.
+
+Les rendements annuels moyens saisis pour l’épargne et les investissements, le versement mensuel prévu pour chaque compte d’épargne et l’appréciation annuelle moyenne immobilière sont enregistrés dans le coffre chiffré et dans les exports CSV. Ce sont des hypothèses de calcul, pas des ordres de virement ni des mouvements bancaires automatiques.
+
+Les projections sont indicatives : taux annuels bornés entre −100 % et +100 %, conversion en taux mensuels équivalents avec capitalisation mensuelle, versements d’épargne en fin de mois, hors fiscalité, inflation et amortissement des crédits. Pour l’immobilier, la valeur nette projetée déduit un capital restant dû constant ; les loyers et charges ne sont pas capitalisés. Une projection qui dépasse les capacités numériques du navigateur est refusée avec un message plutôt que tronquée silencieusement.
+
 ## Sécurité et limites
 
 - Les données sont chiffrées dans le navigateur avec AES-GCM ; la clé de coffre est encapsulée par la phrase secrète et par une clé de récupération distincte.
@@ -62,6 +76,6 @@ La commande écrit `i-e-autonome.html` à la racine du dépôt. Ne modifiez pas 
 
 ## Vérifications effectuées
 
-Le parcours Chromium en `file://` couvre la création du coffre, l’épargne, les investissements, l’immobilier, les instantanés, le rechargement, le refus d’une mauvaise phrase secrète, l’export chiffré et la restauration par clé de récupération. Il a terminé avec zéro erreur console et zéro requête HTTP/HTTPS.
+Le parcours Chromium en `file://` couvre la création du coffre, l’épargne, les investissements, l’immobilier, les instantanés, le rechargement, le refus d’une mauvaise phrase secrète, l’export chiffré et la restauration par clé de récupération. Un parcours dédié aux courbes couvre les rendements, les versements mensuels, l’appréciation immobilière, la durée, les trois modes, les filtres par type et par compte, la réinitialisation et l’enregistrement d’un instantané. Un troisième parcours vérifie que les nouveaux champs survivent à un export puis à une restauration chiffrée. Ces parcours ont terminé avec zéro erreur console et zéro requête HTTP/HTTPS.
 
 Deux parcours supplémentaires ont validé le fonctionnement en mémoire avec IndexedDB absent puis bloqué, avec export et restauration, sans erreur console ni requête réseau. La copie manuelle sur le site OneDrive et les navigateurs autres que Chromium restent à tester avec votre compte et des données fictives.

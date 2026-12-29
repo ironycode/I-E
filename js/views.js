@@ -4,15 +4,22 @@ import {
   calculateTotals,
   getAllocation
 } from "./model.js";
+import { buildChartData, CHART_TYPES, createChartOptions, normalizeChartOptions } from "./forecast.js";
+import { renderLineChart } from "./charts.js";
 import { escapeHtml, formatCurrency, formatNumber, formatPercent, localDateTimeLabel } from "./utils.js";
 
 const VIEW_LABELS = {
   dashboard: "Tableau de bord",
+  forecast: "Courbes & prévisions",
   savings: "Épargne",
   investments: "Investissements",
   properties: "Immobilier",
   data: "Données & synchronisation"
 };
+
+function percentValue(value) {
+  return Number((Number(value ?? 0) * 100).toFixed(4));
+}
 
 function input(name, label, value = "", options = {}) {
   const attributes = [
@@ -21,6 +28,7 @@ function input(name, label, value = "", options = {}) {
     `value="${escapeHtml(value)}"`,
     options.required ? "required" : "",
     options.min !== undefined ? `min="${options.min}"` : "",
+    options.max !== undefined ? `max="${options.max}"` : "",
     options.step !== undefined ? `step="${options.step}"` : "",
     options.autocomplete ? `autocomplete="${options.autocomplete}"` : ""
   ].filter(Boolean).join(" ");
@@ -218,15 +226,93 @@ function renderDashboard(vault) {
   </section>`;
 }
 
+function chartTypeLabel(type) {
+  return CHART_TYPES.find(candidate => candidate.id === type)?.label || "Patrimoine global";
+}
+
+function chartEndpoint(series, projected) {
+  const points = projected ? series.projectedPoints : series.actualPoints;
+  return points.length ? points[points.length - 1] : null;
+}
+
+function renderChartLegend(series, currency) {
+  return `<div class="chart-legend" aria-label="Légende des courbes">${series.map(candidate => {
+    const endpoint = chartEndpoint(candidate, true) || chartEndpoint(candidate, false);
+    return `<div class="chart-legend-item"><svg class="chart-swatch" viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" stroke="${escapeHtml(candidate.color)}" stroke-width="4" /></svg><span><strong>${escapeHtml(candidate.label)}</strong><small>${escapeHtml(chartTypeLabel(candidate.type))}${endpoint ? ` · ${escapeHtml(formatCurrency(endpoint.value, currency))}` : ""}</small></span></div>`;
+  }).join("")}</div>`;
+}
+
+function renderForecast(state) {
+  const vault = state.vault;
+  const currency = vault.baseCurrency;
+  const options = normalizeChartOptions(state.chart || createChartOptions());
+  const data = buildChartData(vault, { ...options, today: new Date() });
+  const globalSeries = data.series.find(candidate => candidate.type === "global");
+  const globalEndpoint = globalSeries ? chartEndpoint(globalSeries, true) || chartEndpoint(globalSeries, false) : null;
+  const totals = calculateTotals(vault);
+  const monthlySavings = vault.savings.reduce((sum, account) => sum + account.monthlyContribution, 0);
+  const modeLabels = {
+    combined: "Historique et prévision",
+    history: "Historique constaté",
+    projection: "Prévision"
+  };
+  const durationLabel = options.mode === "history" ? "Profondeur d’historique (années)" : "Horizon de prévision (années)";
+  const durationHelp = options.mode === "history"
+    ? "La durée définit la période de regard en arrière à partir d’aujourd’hui."
+    : options.mode === "combined"
+      ? "Tout l’historique enregistré est affiché, puis la prévision sur l’horizon choisi."
+      : "La durée définit le nombre d’années projetées à partir de la valeur actuelle.";
+  const emptyMessage = options.mode === "history" && !data.hasHistory
+    ? "Aucun instantané n’est enregistré. Cliquez sur « Enregistrer l’état du jour » pour commencer l’historique."
+    : options.mode === "history" && !data.hasDetailedHistory
+      ? "Les instantanés existants ne contiennent pas le détail par compte. Enregistrez un nouvel état pour afficher les courbes individuelles."
+      : "Aucun compte ne correspond aux filtres sélectionnés.";
+  const chart = data.series.length ? renderLineChart(data.series, currency) : "";
+  const hasChart = Boolean(chart);
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Vision patrimoniale</p><h1>Courbes & prévisions</h1></div><button data-action="record-snapshot">Enregistrer l’état du jour</button></div>
+    <p class="section-summary">Comparez chaque compte et le total des comptes cochés sur une durée choisie. Les traits pleins représentent les valeurs constatées ; les pointillés représentent les projections.</p>
+    <form class="panel chart-controls" data-form="chart-controls">
+      <div class="chart-control-grid">
+        ${input("duration", durationLabel, options.duration, { type: "number", min: 1, max: 50, step: 1, required: true })}
+        ${select("mode", "Affichage", options.mode, [["combined", "Historique + prévision"], ["history", "Historique seulement"], ["projection", "Prévision seulement"]])}
+        <label class="checkbox-field chart-global-toggle"><input type="checkbox" name="showGlobal" ${options.showGlobal ? "checked" : ""}> Afficher la courbe globale</label>
+      </div>
+      <p class="field-help">${escapeHtml(durationHelp)}</p>
+      <fieldset class="chart-filter-group"><legend>Types de comptes</legend><div class="chart-filter-list">${CHART_TYPES.map(type => `<label class="checkbox-field"><input type="checkbox" data-chart-type="${type.id}" ${options.types[type.id] !== false ? "checked" : ""}> ${escapeHtml(type.label)}</label>`).join("")}</div></fieldset>
+      <fieldset class="chart-filter-group"><legend>Comptes affichés</legend>${data.accounts.length ? `<div class="chart-account-filters">${data.accounts.map(account => `<label class="checkbox-field chart-account-filter"><input type="checkbox" data-chart-account="${escapeHtml(account.key)}" ${options.accounts[account.key] !== false ? "checked" : ""}><span><strong>${escapeHtml(account.name)}</strong><small>${escapeHtml(chartTypeLabel(account.type))} · ${account.isCurrent ? escapeHtml(formatCurrency(account.currentValue, currency)) : "historique seulement"}</small></span></label>`).join("")}</div>` : empty("Ajoutez un compte pour afficher ses courbes.")}</fieldset>
+      <div class="toolbar chart-actions"><button class="primary" type="submit">Appliquer les filtres</button><button type="button" data-action="chart-reset">Réinitialiser</button></div>
+    </form>
+    <div class="metrics-grid chart-metrics">
+      ${metric("Patrimoine net actuel", formatCurrency(totals.netWorth, currency), "Tous les comptes, sans filtre")}
+      ${metric(options.mode === "history" ? "Dernière valeur affichée" : "Valeur à l’horizon", globalEndpoint ? formatCurrency(globalEndpoint.value, currency) : "—", globalEndpoint ? globalEndpoint.date : options.showGlobal ? "Aucune valeur avec ces filtres" : "Courbe globale masquée")}
+      ${metric("Versements mensuels prévus", formatCurrency(monthlySavings, currency), "Tous les comptes d’épargne")}
+      ${metric("Comptes dans le graphique", String(data.series.filter(candidate => candidate.type !== "global").length), modeLabels[options.mode])}
+    </div>
+    <article class="panel chart-panel"><div class="section-heading"><div><p class="eyebrow">${escapeHtml(modeLabels[options.mode])}</p><h2>Évolution du ${escapeHtml(data.startDate)} au ${escapeHtml(data.endDate)}</h2></div></div>
+      ${hasChart ? chart : empty(emptyMessage)}
+      ${hasChart ? renderChartLegend(data.series, currency) : ""}
+    </article>
+    ${hasChart ? `<article class="panel"><h2>Valeurs aux extrémités</h2><div class="table-scroll"><table><thead><tr><th>Courbe</th><th>Type</th><th>Première date</th><th>Première valeur</th><th>Dernière date</th><th>Dernière valeur</th></tr></thead><tbody>${data.series.map(candidate => {
+      const points = [...candidate.actualPoints, ...candidate.projectedPoints].sort((left, right) => left.date.localeCompare(right.date));
+      const first = points[0];
+      const last = points[points.length - 1];
+      return `<tr><td><strong>${escapeHtml(candidate.label)}</strong></td><td>${escapeHtml(chartTypeLabel(candidate.type))}</td><td>${escapeHtml(first.date)}</td><td>${escapeHtml(formatCurrency(first.value, currency))}</td><td>${escapeHtml(last.date)}</td><td>${escapeHtml(formatCurrency(last.value, currency))}</td></tr>`;
+    }).join("")}</tbody></table></div></article>` : ""}
+    <p class="notice"><strong>Hypothèses de prévision :</strong> taux annuels bornés entre −100 % et +100 %, convertis en taux mensuels équivalents et composés mensuellement ; versements d’épargne ajoutés en fin de mois. Hors fiscalité, inflation et amortissement des crédits. Pour l’immobilier, la valeur nette projetée déduit un capital restant dû constant ; les loyers et charges ne sont pas capitalisés. Les versements mensuels sont des hypothèses, pas des mouvements bancaires automatiques.</p>
+    ${vault.snapshots.some(snapshot => !Array.isArray(snapshot.accounts)) ? `<p class="notice">Les instantanés enregistrés avant cette version ne contiennent pas le détail par compte : ils alimentent seulement la courbe globale non filtrée. Ils sont ignorés pour les courbes individuelles et les totaux filtrés. Enregistrez un nouvel instantané pour constituer l’historique individuel.</p>` : ""}
+  </section>`;
+}
+
 function renderSavings(vault) {
   const currency = vault.baseCurrency;
   return `<section>
     <div class="section-heading"><div><p class="eyebrow">Liquidités et projets</p><h1>Épargne</h1></div></div>
     ${toolbar("savings")}
-    ${vault.savings.length ? `<div class="table-scroll"><table><thead><tr><th>Compte</th><th>Solde</th><th>Objectif</th><th>Progression</th><th>Actions</th></tr></thead><tbody>${vault.savings.map(account => {
+    ${vault.savings.length ? `<div class="table-scroll"><table><thead><tr><th>Compte</th><th>Solde</th><th>Rendement annuel</th><th>Versement mensuel</th><th>Objectif</th><th>Progression</th><th>Actions</th></tr></thead><tbody>${vault.savings.map(account => {
       const progress = account.goalAmount > 0 ? Math.max(0, Math.min(100, account.balance / account.goalAmount * 100)) : null;
-      return `<tr><td><strong>${escapeHtml(account.name)}</strong>${account.goalDate ? `<small>Objectif : ${escapeHtml(account.goalDate)}</small>` : ""}</td><td>${escapeHtml(formatCurrency(account.balance, currency))}</td><td>${account.goalAmount > 0 ? escapeHtml(formatCurrency(account.goalAmount, currency)) : "—"}</td><td>${progress === null ? "—" : `<progress max="100" value="${progress}" aria-label="Progression de ${escapeHtml(account.name)}"></progress><small>${formatPercent(progress)}</small>`}</td><td>${actions("savings", account.id, `<button data-action="transaction" data-id="${escapeHtml(account.id)}">Mouvement</button>`)}</td></tr>
-        <tr class="details-row"><td colspan="5"><details><summary>Historique des mouvements (${account.transactions.length})</summary>${account.transactions.length ? `<ul class="transaction-list">${[...account.transactions].reverse().map(transaction => `<li><span>${escapeHtml(transaction.date)} · ${transaction.type === "deposit" ? "Versement" : "Retrait"}${transaction.note ? ` · ${escapeHtml(transaction.note)}` : ""}</span><strong>${transaction.type === "deposit" ? "+" : "−"}${escapeHtml(formatCurrency(transaction.amount, currency))}</strong></li>`).join("")}</ul>` : empty("Aucun mouvement enregistré.")}</details></td></tr>`;
+      return `<tr><td><strong>${escapeHtml(account.name)}</strong>${account.goalDate ? `<small>Objectif : ${escapeHtml(account.goalDate)}</small>` : ""}</td><td>${escapeHtml(formatCurrency(account.balance, currency))}</td><td>${escapeHtml(formatPercent(account.annualReturnRate * 100))}</td><td>${escapeHtml(formatCurrency(account.monthlyContribution, currency))}<small>prévision uniquement</small></td><td>${account.goalAmount > 0 ? escapeHtml(formatCurrency(account.goalAmount, currency)) : "—"}</td><td>${progress === null ? "—" : `<progress max="100" value="${progress}" aria-label="Progression de ${escapeHtml(account.name)}"></progress><small>${formatPercent(progress)}</small>`}</td><td>${actions("savings", account.id, `<button data-action="transaction" data-id="${escapeHtml(account.id)}">Mouvement</button>`)}</td></tr>
+        <tr class="details-row"><td colspan="7"><details><summary>Historique des mouvements (${account.transactions.length})</summary>${account.transactions.length ? `<ul class="transaction-list">${[...account.transactions].reverse().map(transaction => `<li><span>${escapeHtml(transaction.date)} · ${transaction.type === "deposit" ? "Versement" : "Retrait"}${transaction.note ? ` · ${escapeHtml(transaction.note)}` : ""}</span><strong>${transaction.type === "deposit" ? "+" : "−"}${escapeHtml(formatCurrency(transaction.amount, currency))}</strong></li>`).join("")}</ul>` : empty("Aucun mouvement enregistré.")}</details></td></tr>`;
     }).join("")}</tbody></table></div>` : empty("Ajoutez un compte d’épargne ou importez un fichier CSV.")}
   </section>`;
 }
@@ -238,9 +324,9 @@ function renderInvestments(vault) {
     <div class="section-heading"><div><p class="eyebrow">Portefeuille</p><h1>Investissements</h1></div></div>
     ${toolbar("investments")}
     <p class="section-summary">Valeur actuelle : <strong>${escapeHtml(formatCurrency(totals.investments, currency))}</strong> · Capital investi : <strong>${escapeHtml(formatCurrency(totals.investedCapital, currency))}</strong> · Performance latente : <strong>${escapeHtml(formatCurrency(totals.investmentGain, currency))}</strong></p>
-    ${vault.investments.length ? `<div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th>Prix d’achat</th><th>Prix actuel</th><th>Valeur</th><th>Performance</th><th>Actions</th></tr></thead><tbody>${vault.investments.map(investment => {
+    ${vault.investments.length ? `<div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th>Prix d’achat</th><th>Prix actuel</th><th>Rendement annuel</th><th>Valeur</th><th>Performance</th><th>Actions</th></tr></thead><tbody>${vault.investments.map(investment => {
       const result = calculateInvestment(investment);
-      return `<tr><td><strong>${escapeHtml(investment.name)}</strong><small>${escapeHtml(investment.currency)}</small></td><td>${escapeHtml(investment.type)}</td><td>${escapeHtml(formatNumber(investment.quantity, 6))}</td><td>${escapeHtml(formatCurrency(investment.purchasePrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(investment.currentPrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(result.currentValue, investment.currency))}</td><td class="${result.gain >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.gain, investment.currency))}<small>${formatPercent(result.gainPercent)}</small></td><td>${actions("investments", investment.id)}</td></tr>`;
+      return `<tr><td><strong>${escapeHtml(investment.name)}</strong><small>${escapeHtml(investment.currency)}</small></td><td>${escapeHtml(investment.type)}</td><td>${escapeHtml(formatNumber(investment.quantity, 6))}</td><td>${escapeHtml(formatCurrency(investment.purchasePrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(investment.currentPrice, investment.currency))}</td><td>${escapeHtml(formatPercent(investment.annualReturnRate * 100))}</td><td>${escapeHtml(formatCurrency(result.currentValue, investment.currency))}</td><td class="${result.gain >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.gain, investment.currency))}<small>${formatPercent(result.gainPercent)}</small></td><td>${actions("investments", investment.id)}</td></tr>`;
     }).join("")}</tbody></table></div>` : empty("Ajoutez une action, un ETF, une crypto ou un autre investissement.")}
   </section>`;
 }
@@ -256,6 +342,7 @@ function renderProperties(vault) {
         ${property.address ? `<p>${escapeHtml(property.address)}</p>` : ""}
         <dl class="summary-list">
           <div><dt>Valeur actuelle</dt><dd>${escapeHtml(formatCurrency(property.currentValue, currency))}</dd></div>
+          <div><dt>Appréciation annuelle moyenne</dt><dd>${escapeHtml(formatPercent(property.annualGrowthRate * 100))}</dd></div>
           <div><dt>Coût d’acquisition</dt><dd>${escapeHtml(formatCurrency(result.totalPurchaseCost, currency))}</dd></div>
           <div><dt>Capital restant dû</dt><dd>${escapeHtml(formatCurrency(property.loanOutstanding, currency))}</dd></div>
           <div><dt>Valeur nette du bien</dt><dd>${escapeHtml(formatCurrency(result.equity, currency))}</dd></div>
@@ -286,14 +373,15 @@ function renderData(state) {
 
 export function renderApp(state) {
   const views = {
-    dashboard: renderDashboard,
-    savings: renderSavings,
-    investments: renderInvestments,
-    properties: renderProperties,
+    dashboard: () => renderDashboard(state.vault),
+    forecast: () => renderForecast(state),
+    savings: () => renderSavings(state.vault),
+    investments: () => renderInvestments(state.vault),
+    properties: () => renderProperties(state.vault),
     data: () => renderData(state)
   };
-  const renderView = views[state.currentView] || renderDashboard;
-  return renderShell(state, renderView(state.vault));
+  const renderView = views[state.currentView] || views.dashboard;
+  return renderShell(state, renderView());
 }
 
 export function renderItemFields(type, item = {}) {
@@ -301,6 +389,8 @@ export function renderItemFields(type, item = {}) {
     return [
       input("name", "Nom du compte", item.name || "", { required: true }),
       input("balance", "Solde initial ou actuel", item.balance ?? 0, { type: "number", step: "0.01", required: true }),
+      input("annualReturnRate", "Rendement annuel moyen (%)", percentValue(item.annualReturnRate), { type: "number", min: -100, max: 100, step: "0.01" }),
+      input("monthlyContribution", "Versement mensuel prévu (€)", item.monthlyContribution ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("goalAmount", "Objectif (€)", item.goalAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("goalDate", "Date de l’objectif", item.goalDate || "", { type: "date" })
     ].join("");
@@ -312,6 +402,7 @@ export function renderItemFields(type, item = {}) {
       input("quantity", "Quantité", item.quantity ?? "", { type: "number", min: 0, step: "any", required: true }),
       input("purchasePrice", "Prix d’achat unitaire", item.purchasePrice ?? "", { type: "number", min: 0, step: "any", required: true }),
       input("currentPrice", "Prix actuel unitaire", item.currentPrice ?? "", { type: "number", min: 0, step: "any", required: true }),
+      input("annualReturnRate", "Rendement annuel moyen (%)", percentValue(item.annualReturnRate), { type: "number", min: -100, max: 100, step: "0.01" }),
       input("currency", "Devise", item.currency || "EUR", { required: true })
     ].join("");
   }
@@ -323,12 +414,13 @@ export function renderItemFields(type, item = {}) {
       input("purchasePrice", "Prix d’achat", item.purchasePrice ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
       input("purchaseExpenses", "Frais d’acquisition", item.purchaseExpenses ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("currentValue", "Valeur actuelle", item.currentValue ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
+      input("annualGrowthRate", "Appréciation annuelle moyenne (%)", percentValue(item.annualGrowthRate), { type: "number", min: -100, max: 100, step: "0.01" }),
       input("loanAmount", "Montant initial du crédit", item.loanAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("loanOutstanding", "Capital restant dû", item.loanOutstanding ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyLoanPayment", "Mensualité de crédit", item.monthlyLoanPayment ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyRent", "Loyer mensuel brut", item.monthlyRent ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyCharges", "Charges mensuelles", item.monthlyCharges ?? 0, { type: "number", min: 0, step: "0.01" }),
-      input("vacancyRate", "Vacance locative (%)", (item.vacancyRate ?? 0) * 100, { type: "number", min: 0, step: "0.01" })
+      input("vacancyRate", "Vacance locative (%)", percentValue(item.vacancyRate), { type: "number", min: 0, step: "0.01" })
     ].join("");
   }
   if (type === "transaction") {

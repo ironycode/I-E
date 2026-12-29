@@ -494,10 +494,133 @@ td progress {
   text-align: right;
 }
 
-.history-chart {
+.history-chart,
+.line-chart {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.line-chart {
+  min-height: 18rem;
+  overflow: visible;
+}
+
+.chart-axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-control-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 1fr) minmax(14rem, 1fr);
+  gap: 1rem;
+  align-items: end;
+}
+
+.chart-global-toggle {
+  min-height: 2.8rem;
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.field-help {
+  margin: -0.35rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.chart-filter-group {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.chart-filter-group legend {
+  margin-bottom: 0.55rem;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.chart-filter-list,
+.chart-account-filters,
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.chart-filter-list .checkbox-field {
+  margin-bottom: 0;
+}
+
+.chart-account-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chart-account-filter {
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #f8fafc;
+}
+
+.chart-account-filter span,
+.chart-legend-item span {
+  min-width: 0;
+}
+
+.chart-account-filter strong,
+.chart-account-filter small,
+.chart-legend-item strong,
+.chart-legend-item small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.chart-account-filter small,
+.chart-legend-item small {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.chart-actions {
+  margin-bottom: 0;
+}
+
+.chart-metrics {
+  margin-top: 1rem;
+}
+
+.chart-panel {
+  overflow: hidden;
+}
+
+.chart-legend {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.chart-legend-item {
+  display: flex;
+  flex: 1 1 13rem;
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.chart-swatch {
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 0.35rem;
 }
 
 .table-scroll {
@@ -689,8 +812,17 @@ dialog form,
   }
 
   .security-grid,
-  .property-grid {
+  .property-grid,
+  .chart-account-filters {
     grid-template-columns: 1fr;
+  }
+
+  .chart-control-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-global-toggle {
+    grid-column: 1 / -1;
   }
 }
 
@@ -711,8 +843,17 @@ dialog form,
   }
 
   .dashboard-grid,
-  .form-grid {
+  .form-grid,
+  .chart-control-grid {
     grid-template-columns: 1fr;
+  }
+
+  .chart-global-toggle {
+    grid-column: auto;
+  }
+
+  .line-chart {
+    min-height: 14rem;
   }
 
   .metrics-grid {
@@ -789,6 +930,7 @@ const {
   upsertVaultItem
 } = require("js/model.js");
 const { csvTemplate, exportCsv, importCsv } = require("js/csv.js");
+const { createChartOptions, normalizeChartOptions } = require("js/forecast.js");
 const { downloadText, escapeHtml, readFileText } = require("js/utils.js");
 const {
   renderApp,
@@ -837,6 +979,7 @@ const state = {
   session: null,
   mode: "local",
   currentView: "dashboard",
+  chart: createChartOptions(),
   auth: null,
   oneDrive: null,
   remoteETag: null,
@@ -1019,6 +1162,7 @@ async function pullRemote() {
   try {
     const data = await decryptWithSession(remote.envelope, state.session);
     state.vault = normalizeVault(data);
+    state.chart = createChartOptions();
     state.remoteETag = remote.eTag;
     state.conflict = null;
     state.dirty = false;
@@ -1084,8 +1228,12 @@ async function handleItemSubmit() {
     const collection = COLLECTIONS[type];
     const existing = id ? state.vault[collection].find(candidate => candidate.id === id) : null;
     const payload = { ...existing, ...data, id: id || undefined };
+    if (type === "savings" || type === "investments") {
+      payload.annualReturnRate = Number(data.annualReturnRate || 0) / 100;
+    }
     if (type === "properties") {
       payload.vacancyRate = Number(data.vacancyRate || 0) / 100;
+      payload.annualGrowthRate = Number(data.annualGrowthRate || 0) / 100;
     }
     if (type === "investments") {
       payload.updatedAt = new Date().toISOString();
@@ -1132,7 +1280,7 @@ async function handleAction(action, element) {
   } else if (action === "back") {
     lock();
   } else if (action === "nav") {
-    if (Object.keys(COLLECTIONS).includes(view) || ["dashboard", "data"].includes(view)) {
+    if (Object.keys(COLLECTIONS).includes(view) || ["dashboard", "forecast", "data"].includes(view)) {
       state.currentView = view;
       state.syncMessage = "";
       render();
@@ -1151,6 +1299,9 @@ async function handleAction(action, element) {
     state.vault = recordSnapshot(state.vault);
     await persistAndRender();
     toast("Instantané enregistré.");
+  } else if (action === "chart-reset") {
+    state.chart = createChartOptions();
+    render();
   } else if (action === "export-csv" && CSV_TYPES.includes(type)) {
     downloadText(`i-e-${type}-${new Date().toISOString().slice(0, 10)}.csv`, exportCsv(state.vault, type), "text/csv;charset=utf-8");
   } else if (action === "csv-template" && CSV_TYPES.includes(type)) {
@@ -1207,11 +1358,31 @@ function lock(message = "Coffre verrouillé.") {
   state.editing = null;
   state.fileAction = null;
   state.currentView = "dashboard";
+  state.chart = createChartOptions();
   showWelcome("", message);
 }
 
 async function handleForm(form) {
   const data = Object.fromEntries(new FormData(form).entries());
+  if (form.dataset.form === "chart-controls") {
+    const accounts = {};
+    form.querySelectorAll("[data-chart-account]").forEach(input => {
+      accounts[input.dataset.chartAccount] = input.checked;
+    });
+    const types = {};
+    form.querySelectorAll("[data-chart-type]").forEach(input => {
+      types[input.dataset.chartType] = input.checked;
+    });
+    state.chart = normalizeChartOptions({
+      duration: data.duration,
+      mode: data.mode,
+      showGlobal: data.showGlobal === "on",
+      types,
+      accounts
+    });
+    render();
+    return;
+  }
   if (form.dataset.form === "create-vault") {
     if (data.passphrase !== data.confirmation) {
       throw new Error("Les deux phrases secrètes ne correspondent pas.");
@@ -1222,6 +1393,7 @@ async function handleForm(form) {
     );
     state.session = session;
     state.vault = createVault();
+    state.chart = createChartOptions();
     state.mode = data.mode;
     state.recoveryKey = recoveryKey;
     state.remoteETag = null;
@@ -1241,6 +1413,7 @@ async function handleForm(form) {
     const result = await decryptEnvelope(pending.envelope, credential);
     state.session = result.session;
     state.vault = normalizeVault(result.data);
+    state.chart = createChartOptions();
     state.mode = pending.mode;
     state.remoteETag = pending.eTag;
     state.pending = null;
@@ -1941,6 +2114,10 @@ function number(value, fallback = 0, minimum = null) {
   return minimum === null ? parsed : Math.max(minimum, parsed);
 }
 
+function rate(value) {
+  return Math.min(1, Math.max(-1, number(value, 0)));
+}
+
 function identifier(value, prefix, used) {
   let id = text(value) || uniqueId(prefix);
   while (used.has(id)) {
@@ -1965,6 +2142,8 @@ function normalizeSavings(account, used, transactionUsed) {
     id: identifier(account?.id, "savings", used),
     name: text(account?.name, "Compte épargne"),
     balance: number(account?.balance),
+    annualReturnRate: rate(account?.annualReturnRate),
+    monthlyContribution: number(account?.monthlyContribution, 0, 0),
     goalAmount: number(account?.goalAmount, 0, 0),
     goalDate: text(account?.goalDate),
     transactions: Array.isArray(account?.transactions)
@@ -1981,6 +2160,7 @@ function normalizeInvestment(investment, used) {
     quantity: number(investment?.quantity, 0, 0),
     purchasePrice: number(investment?.purchasePrice, 0, 0),
     currentPrice: number(investment?.currentPrice, 0, 0),
+    annualReturnRate: rate(investment?.annualReturnRate),
     currency: text(investment?.currency, "EUR").toUpperCase().slice(0, 3) || "EUR",
     updatedAt: text(investment?.updatedAt, new Date().toISOString())
   };
@@ -1995,12 +2175,22 @@ function normalizeProperty(property, used) {
     purchasePrice: number(property?.purchasePrice, 0, 0),
     purchaseExpenses: number(property?.purchaseExpenses, 0, 0),
     currentValue: number(property?.currentValue, 0, 0),
+    annualGrowthRate: rate(property?.annualGrowthRate),
     loanAmount: number(property?.loanAmount, 0, 0),
     loanOutstanding: number(property?.loanOutstanding, 0, 0),
     monthlyLoanPayment: number(property?.monthlyLoanPayment, 0, 0),
     monthlyRent: number(property?.monthlyRent, 0, 0),
     monthlyCharges: number(property?.monthlyCharges, 0, 0),
     vacancyRate: Math.min(1, number(property?.vacancyRate, 0, 0))
+  };
+}
+
+function normalizeSnapshotAccount(account) {
+  return {
+    id: text(account?.id),
+    type: ["savings", "investments", "properties"].includes(account?.type) ? account.type : "savings",
+    name: text(account?.name, "Compte"),
+    value: number(account?.value)
   };
 }
 
@@ -2011,7 +2201,10 @@ function normalizeSnapshot(snapshot) {
     savings: number(snapshot?.savings),
     investments: number(snapshot?.investments),
     realEstate: number(snapshot?.realEstate),
-    debt: number(snapshot?.debt)
+    debt: number(snapshot?.debt),
+    ...(Array.isArray(snapshot?.accounts) ? {
+      accounts: snapshot.accounts.map(normalizeSnapshotAccount).filter(account => account.id)
+    } : {})
   };
 }
 
@@ -2214,7 +2407,22 @@ function recordSnapshot(vault, date = new Date()) {
     savings: totals.savings,
     investments: totals.investments,
     realEstate: totals.realEstate,
-    debt: totals.debt
+    debt: totals.debt,
+    accounts: [
+      ...next.savings.map(account => ({ id: account.id, type: "savings", name: account.name, value: account.balance })),
+      ...next.investments.map(investment => ({
+        id: investment.id,
+        type: "investments",
+        name: investment.name,
+        value: calculateInvestment(investment).currentValue
+      })),
+      ...next.properties.map(property => ({
+        id: property.id,
+        type: "properties",
+        name: property.name,
+        value: calculateProperty(property).equity
+      }))
+    ]
   };
   const index = next.snapshots.findIndex(candidate => candidate.date === day);
   if (index === -1) {
@@ -2318,30 +2526,37 @@ const { upsertVaultItem } = require("js/model.js");
 
 const CSV_SCHEMAS = {
   savings: {
-    columns: ["name", "balance", "goal_amount", "goal_date"],
-    example: { name: "Livret A", balance: "5000", goal_amount: "10000", goal_date: "2030-01-01" },
+    columns: ["name", "balance", "annual_return_rate", "monthly_contribution", "goal_amount", "goal_date"],
+    requiredColumns: ["name", "balance", "goal_amount", "goal_date"],
+    example: { name: "Livret A", balance: "5000", annual_return_rate: "0.03", monthly_contribution: "100", goal_amount: "10000", goal_date: "2030-01-01" },
     rows: vault => vault.savings.map(account => ({
       name: account.name,
       balance: account.balance,
+      annual_return_rate: account.annualReturnRate,
+      monthly_contribution: account.monthlyContribution,
       goal_amount: account.goalAmount,
       goal_date: account.goalDate
     })),
     create: row => ({
       name: requiredText(row.name, "name"),
       balance: requiredNumber(row.balance, "balance"),
+      annualReturnRate: optionalNumber(row.annual_return_rate),
+      monthlyContribution: optionalNumber(row.monthly_contribution),
       goalAmount: optionalNumber(row.goal_amount),
       goalDate: row.goal_date || ""
     })
   },
   investments: {
-    columns: ["name", "type", "quantity", "purchase_price", "current_price", "currency"],
-    example: { name: "ETF Monde", type: "etf", quantity: "10", purchase_price: "100", current_price: "120", currency: "EUR" },
+    columns: ["name", "type", "quantity", "purchase_price", "current_price", "annual_return_rate", "currency"],
+    requiredColumns: ["name", "type", "quantity", "purchase_price", "current_price", "currency"],
+    example: { name: "ETF Monde", type: "etf", quantity: "10", purchase_price: "100", current_price: "120", annual_return_rate: "0.07", currency: "EUR" },
     rows: vault => vault.investments.map(investment => ({
       name: investment.name,
       type: investment.type,
       quantity: investment.quantity,
       purchase_price: investment.purchasePrice,
       current_price: investment.currentPrice,
+      annual_return_rate: investment.annualReturnRate,
       currency: investment.currency
     })),
     create: row => ({
@@ -2350,11 +2565,27 @@ const CSV_SCHEMAS = {
       quantity: requiredNumber(row.quantity, "quantity"),
       purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
       currentPrice: requiredNumber(row.current_price, "current_price"),
+      annualReturnRate: optionalNumber(row.annual_return_rate),
       currency: (row.currency || "EUR").toUpperCase()
     })
   },
   properties: {
     columns: [
+      "name",
+      "usage",
+      "address",
+      "purchase_price",
+      "purchase_expenses",
+      "current_value",
+      "annual_growth_rate",
+      "loan_amount",
+      "loan_outstanding",
+      "monthly_loan_payment",
+      "monthly_rent",
+      "monthly_charges",
+      "vacancy_rate"
+    ],
+    requiredColumns: [
       "name",
       "usage",
       "address",
@@ -2375,6 +2606,7 @@ const CSV_SCHEMAS = {
       purchase_price: "200000",
       purchase_expenses: "10000",
       current_value: "230000",
+      annual_growth_rate: "0.02",
       loan_amount: "150000",
       loan_outstanding: "120000",
       monthly_loan_payment: "700",
@@ -2389,6 +2621,7 @@ const CSV_SCHEMAS = {
       purchase_price: property.purchasePrice,
       purchase_expenses: property.purchaseExpenses,
       current_value: property.currentValue,
+      annual_growth_rate: property.annualGrowthRate,
       loan_amount: property.loanAmount,
       loan_outstanding: property.loanOutstanding,
       monthly_loan_payment: property.monthlyLoanPayment,
@@ -2407,6 +2640,7 @@ const CSV_SCHEMAS = {
         purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
         purchaseExpenses: optionalNumber(row.purchase_expenses),
         currentValue: requiredNumber(row.current_value, "current_value"),
+        annualGrowthRate: optionalNumber(row.annual_growth_rate),
         loanAmount: optionalNumber(row.loan_amount),
         loanOutstanding: optionalNumber(row.loan_outstanding),
         monthlyLoanPayment: optionalNumber(row.monthly_loan_payment),
@@ -2527,7 +2761,8 @@ function importCsv(vault, type, input) {
     throw new Error("Type CSV inconnu.");
   }
   const rows = parseCsv(input);
-  const missing = schema.columns.filter(column => !rows.length || !(column in rows[0]));
+  const requiredColumns = schema.requiredColumns || schema.columns;
+  const missing = requiredColumns.filter(column => !rows.length || !(column in rows[0]));
   if (missing.length) {
     throw new Error(`Colonnes manquantes : ${missing.join(", ")}`);
   }
@@ -2555,6 +2790,374 @@ exports.exportCsv = exportCsv;
 exports.csvTemplate = csvTemplate;
 exports.importCsv = importCsv;
 };
+__modules["js/forecast.js"] = function(exports, require) {
+const { calculateInvestment, calculateProperty } = require("js/model.js");
+
+const CHART_TYPES = [
+  { id: "savings", label: "Épargne" },
+  { id: "investments", label: "Investissements" },
+  { id: "properties", label: "Immobilier" }
+];
+
+const CHART_COLORS = [
+  "#2563eb",
+  "#7c3aed",
+  "#059669",
+  "#d97706",
+  "#dc2626",
+  "#0891b2",
+  "#be185d",
+  "#4f46e5",
+  "#65a30d",
+  "#ea580c"
+];
+
+function chartAccountKey(type, id) {
+  return `${type}:${id}`;
+}
+
+function createChartOptions() {
+  return {
+    duration: 10,
+    mode: "combined",
+    showGlobal: true,
+    types: { savings: true, investments: true, properties: true },
+    accounts: {}
+  };
+}
+
+function normalizeChartOptions(options = {}) {
+  const defaults = createChartOptions();
+  const duration = Number(options.duration);
+  const types = { ...defaults.types };
+  for (const type of CHART_TYPES) {
+    if (options.types && typeof options.types[type.id] === "boolean") {
+      types[type.id] = options.types[type.id];
+    }
+  }
+  const accounts = {};
+  if (options.accounts && typeof options.accounts === "object") {
+    for (const [key, selected] of Object.entries(options.accounts)) {
+      if (typeof selected === "boolean") {
+        accounts[key] = selected;
+      }
+    }
+  }
+  return {
+    duration: Number.isFinite(duration) ? Math.min(50, Math.max(1, Math.round(duration))) : defaults.duration,
+    mode: ["history", "projection", "combined"].includes(options.mode) ? options.mode : defaults.mode,
+    showGlobal: options.showGlobal !== false,
+    types,
+    accounts
+  };
+}
+
+function finiteNumber(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function dateOnly(value) {
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  }
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+function isoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addMonths(date, amount) {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + amount;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)));
+}
+
+function timestamp(date) {
+  return Date.parse(`${date}T00:00:00Z`);
+}
+
+function currentAccounts(vault) {
+  const savings = Array.isArray(vault.savings) ? vault.savings : [];
+  const investments = Array.isArray(vault.investments) ? vault.investments : [];
+  const properties = Array.isArray(vault.properties) ? vault.properties : [];
+  return [
+    ...savings.map(account => ({
+      id: account.id,
+      type: "savings",
+      name: account.name,
+      currentValue: finiteNumber(account.balance),
+      grossValue: finiteNumber(account.balance),
+      annualRate: finiteNumber(account.annualReturnRate),
+      monthlyContribution: Math.max(0, finiteNumber(account.monthlyContribution)),
+      debt: 0,
+      isCurrent: true
+    })),
+    ...investments.map(investment => {
+      const value = calculateInvestment(investment).currentValue;
+      return {
+        id: investment.id,
+        type: "investments",
+        name: investment.name,
+        currentValue: finiteNumber(value),
+        grossValue: finiteNumber(value),
+        annualRate: finiteNumber(investment.annualReturnRate),
+        monthlyContribution: 0,
+        debt: 0,
+        isCurrent: true
+      };
+    }),
+    ...properties.map(property => {
+      const result = calculateProperty(property);
+      return {
+        id: property.id,
+        type: "properties",
+        name: property.name,
+        currentValue: finiteNumber(result.equity),
+        grossValue: finiteNumber(property.currentValue),
+        annualRate: finiteNumber(property.annualGrowthRate),
+        monthlyContribution: 0,
+        debt: finiteNumber(property.loanOutstanding),
+        isCurrent: true
+      };
+    })
+  ];
+}
+
+function getChartAccounts(vault) {
+  const accounts = new Map();
+  for (const account of currentAccounts(vault)) {
+    const key = chartAccountKey(account.type, account.id);
+    accounts.set(key, { ...account, key });
+  }
+  const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
+  for (const snapshot of snapshots) {
+    const snapshotAccounts = Array.isArray(snapshot.accounts) ? snapshot.accounts : [];
+    for (const account of snapshotAccounts) {
+      const key = chartAccountKey(account.type, account.id);
+      if (!accounts.has(key)) {
+        accounts.set(key, {
+          id: account.id,
+          type: account.type,
+          name: account.name,
+          key,
+          currentValue: null,
+          grossValue: null,
+          annualRate: 0,
+          monthlyContribution: 0,
+          debt: 0,
+          isCurrent: false
+        });
+      }
+    }
+  }
+  return [...accounts.values()].map((account, index) => ({
+    ...account,
+    color: CHART_COLORS[index % CHART_COLORS.length]
+  }));
+}
+
+function isSelected(account, options) {
+  return options.types[account.type] !== false && options.accounts[account.key] !== false;
+}
+
+function projectAccount(account, months) {
+  if (!account.isCurrent) {
+    return [];
+  }
+  const totalMonths = Math.max(0, Math.round(finiteNumber(months)));
+  const annualRate = Math.min(1, Math.max(-1, finiteNumber(account.annualRate)));
+  const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1;
+  const monthlyContribution = Math.max(0, finiteNumber(account.monthlyContribution));
+  const debt = finiteNumber(account.debt);
+  let grossValue = finiteNumber(account.grossValue);
+  const values = [finiteNumber(account.currentValue)];
+  for (let month = 1; month <= totalMonths; month += 1) {
+    grossValue = grossValue * (1 + monthlyRate) + monthlyContribution;
+    const value = grossValue - debt;
+    if (!Number.isFinite(grossValue) || !Number.isFinite(value)) {
+      throw new Error("La projection dépasse les capacités de calcul. Réduisez la durée, le rendement ou les montants saisis.");
+    }
+    values.push(value);
+  }
+  return values;
+}
+
+function inPeriod(snapshot, start, end) {
+  const time = timestamp(snapshot.date);
+  return Number.isFinite(time) && (start === null || time >= start) && time <= end;
+}
+
+function historicalPoints(vault, account, start, end) {
+  const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
+  return snapshots
+    .filter(snapshot => inPeriod(snapshot, start, end))
+    .map(snapshot => {
+      const snapshotAccounts = Array.isArray(snapshot.accounts) ? snapshot.accounts : [];
+      const value = snapshotAccounts.find(candidate => (
+        candidate.id === account.id && candidate.type === account.type
+      ));
+      return value && Number.isFinite(value.value)
+        ? { date: snapshot.date, value: value.value }
+        : null;
+    })
+    .filter(Boolean)
+    .sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function uniquePoints(points) {
+  const byDate = new Map();
+  for (const point of points) {
+    if (point && Number.isFinite(point.value) && Number.isFinite(timestamp(point.date))) {
+      byDate.set(point.date, point);
+    }
+  }
+  return [...byDate.values()].sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function globalHistoricalPoints(vault, selected, filtered, start, end) {
+  const selectedKeys = new Set(selected.map(account => account.key));
+  const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
+  return snapshots
+    .filter(snapshot => inPeriod(snapshot, start, end))
+    .map(snapshot => {
+      if (!filtered) {
+        return Number.isFinite(snapshot.netWorth) ? { date: snapshot.date, value: snapshot.netWorth } : null;
+      }
+      if (!Array.isArray(snapshot.accounts)) {
+        return null;
+      }
+      const values = snapshot.accounts.filter(account => (
+        selectedKeys.has(chartAccountKey(account.type, account.id)) && Number.isFinite(account.value)
+      ));
+      return values.length ? {
+        date: snapshot.date,
+        value: values.reduce((sum, account) => sum + account.value, 0)
+      } : null;
+    })
+    .filter(Boolean)
+    .sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function buildChartData(vault, rawOptions = {}) {
+  const options = normalizeChartOptions(rawOptions);
+  const today = dateOnly(rawOptions.today ?? new Date());
+  const months = options.duration * 12;
+  const todayTime = today.getTime();
+  const historyStart = options.mode === "history" ? addMonths(today, -months).getTime() : null;
+  const accounts = getChartAccounts(vault);
+  const selected = accounts.filter(account => isSelected(account, options));
+  const currentSelected = selected.filter(account => account.isCurrent);
+  const anyTypeSelected = CHART_TYPES.some(type => options.types[type.id] !== false);
+  const excludedAccounts = accounts.filter(account => !isSelected(account, options));
+  const filtered = !anyTypeSelected || excludedAccounts.length > 0;
+  const includeHistory = options.mode !== "projection";
+  const includeProjection = options.mode !== "history";
+  const projections = new Map();
+  if (includeProjection) {
+    for (const account of currentSelected) {
+      projections.set(account.key, projectAccount(account, months));
+    }
+  }
+  const series = [];
+
+  if (options.showGlobal) {
+    const actualPoints = includeHistory ? globalHistoricalPoints(vault, selected, filtered, historyStart, todayTime) : [];
+    if (currentSelected.length && includeProjection) {
+      actualPoints.push({
+        date: isoDate(today),
+        value: currentSelected.reduce((sum, account) => sum + account.currentValue, 0)
+      });
+    }
+    const projectedPoints = includeProjection && currentSelected.length
+      ? Array.from({ length: months }, (_, index) => {
+        const month = index + 1;
+        return {
+          date: isoDate(addMonths(today, month)),
+          value: currentSelected.reduce((sum, account) => sum + projections.get(account.key)[month], 0)
+        };
+      })
+      : [];
+    const normalizedActual = uniquePoints(actualPoints);
+    const normalizedProjected = uniquePoints(projectedPoints);
+    if (normalizedActual.length || normalizedProjected.length) {
+      series.push({
+        id: "global",
+        key: "global",
+        label: filtered ? "Total des comptes cochés" : "Patrimoine global",
+        type: "global",
+        color: "#17233c",
+        actualPoints: normalizedActual,
+        projectedPoints: normalizedProjected
+      });
+    }
+  }
+
+  for (const account of selected) {
+    const actualPoints = includeHistory ? historicalPoints(vault, account, historyStart, todayTime) : [];
+    if (account.isCurrent && includeProjection) {
+      actualPoints.push({ date: isoDate(today), value: account.currentValue });
+    }
+    const values = projections.get(account.key) || [];
+    const projectedPoints = includeProjection && account.isCurrent
+      ? values.slice(1).map((value, index) => ({
+        date: isoDate(addMonths(today, index + 1)),
+        value
+      }))
+      : [];
+    const normalizedActual = uniquePoints(actualPoints);
+    const normalizedProjected = uniquePoints(projectedPoints);
+    if (normalizedActual.length || normalizedProjected.length) {
+      series.push({
+        id: account.key,
+        key: account.key,
+        label: account.name,
+        type: account.type,
+        color: account.color,
+        actualPoints: normalizedActual,
+        projectedPoints: normalizedProjected
+      });
+    }
+  }
+
+  const actualDates = series.flatMap(candidate => candidate.actualPoints).map(point => point.date).sort();
+  const projectedDates = series.flatMap(candidate => candidate.projectedPoints).map(point => point.date).sort();
+  const startDate = options.mode === "projection"
+    ? isoDate(today)
+    : options.mode === "history"
+      ? isoDate(addMonths(today, -months))
+      : actualDates[0] || isoDate(today);
+  const endDate = options.mode === "history"
+    ? isoDate(today)
+    : projectedDates[projectedDates.length - 1] || actualDates[actualDates.length - 1] || isoDate(today);
+  const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
+
+  return {
+    accounts: accounts.map(account => ({ ...account, selected: isSelected(account, options) })),
+    series,
+    options,
+    filtered,
+    startDate,
+    endDate,
+    hasHistory: snapshots.length > 0,
+    hasDetailedHistory: snapshots.some(snapshot => Array.isArray(snapshot.accounts)),
+    hasProjection: currentSelected.length > 0 && includeProjection
+  };
+}
+
+exports.CHART_TYPES = CHART_TYPES;
+exports.CHART_COLORS = CHART_COLORS;
+exports.chartAccountKey = chartAccountKey;
+exports.createChartOptions = createChartOptions;
+exports.normalizeChartOptions = normalizeChartOptions;
+exports.getChartAccounts = getChartAccounts;
+exports.projectAccount = projectAccount;
+exports.buildChartData = buildChartData;
+};
 __modules["js/views.js"] = function(exports, require) {
 const {
   calculateInvestment,
@@ -2562,15 +3165,22 @@ const {
   calculateTotals,
   getAllocation
 } = require("js/model.js");
+const { buildChartData, CHART_TYPES, createChartOptions, normalizeChartOptions } = require("js/forecast.js");
+const { renderLineChart } = require("js/charts.js");
 const { escapeHtml, formatCurrency, formatNumber, formatPercent, localDateTimeLabel } = require("js/utils.js");
 
 const VIEW_LABELS = {
   dashboard: "Tableau de bord",
+  forecast: "Courbes & prévisions",
   savings: "Épargne",
   investments: "Investissements",
   properties: "Immobilier",
   data: "Données & synchronisation"
 };
+
+function percentValue(value) {
+  return Number((Number(value ?? 0) * 100).toFixed(4));
+}
 
 function input(name, label, value = "", options = {}) {
   const attributes = [
@@ -2579,6 +3189,7 @@ function input(name, label, value = "", options = {}) {
     `value="${escapeHtml(value)}"`,
     options.required ? "required" : "",
     options.min !== undefined ? `min="${options.min}"` : "",
+    options.max !== undefined ? `max="${options.max}"` : "",
     options.step !== undefined ? `step="${options.step}"` : "",
     options.autocomplete ? `autocomplete="${options.autocomplete}"` : ""
   ].filter(Boolean).join(" ");
@@ -2776,15 +3387,93 @@ function renderDashboard(vault) {
   </section>`;
 }
 
+function chartTypeLabel(type) {
+  return CHART_TYPES.find(candidate => candidate.id === type)?.label || "Patrimoine global";
+}
+
+function chartEndpoint(series, projected) {
+  const points = projected ? series.projectedPoints : series.actualPoints;
+  return points.length ? points[points.length - 1] : null;
+}
+
+function renderChartLegend(series, currency) {
+  return `<div class="chart-legend" aria-label="Légende des courbes">${series.map(candidate => {
+    const endpoint = chartEndpoint(candidate, true) || chartEndpoint(candidate, false);
+    return `<div class="chart-legend-item"><svg class="chart-swatch" viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" stroke="${escapeHtml(candidate.color)}" stroke-width="4" /></svg><span><strong>${escapeHtml(candidate.label)}</strong><small>${escapeHtml(chartTypeLabel(candidate.type))}${endpoint ? ` · ${escapeHtml(formatCurrency(endpoint.value, currency))}` : ""}</small></span></div>`;
+  }).join("")}</div>`;
+}
+
+function renderForecast(state) {
+  const vault = state.vault;
+  const currency = vault.baseCurrency;
+  const options = normalizeChartOptions(state.chart || createChartOptions());
+  const data = buildChartData(vault, { ...options, today: new Date() });
+  const globalSeries = data.series.find(candidate => candidate.type === "global");
+  const globalEndpoint = globalSeries ? chartEndpoint(globalSeries, true) || chartEndpoint(globalSeries, false) : null;
+  const totals = calculateTotals(vault);
+  const monthlySavings = vault.savings.reduce((sum, account) => sum + account.monthlyContribution, 0);
+  const modeLabels = {
+    combined: "Historique et prévision",
+    history: "Historique constaté",
+    projection: "Prévision"
+  };
+  const durationLabel = options.mode === "history" ? "Profondeur d’historique (années)" : "Horizon de prévision (années)";
+  const durationHelp = options.mode === "history"
+    ? "La durée définit la période de regard en arrière à partir d’aujourd’hui."
+    : options.mode === "combined"
+      ? "Tout l’historique enregistré est affiché, puis la prévision sur l’horizon choisi."
+      : "La durée définit le nombre d’années projetées à partir de la valeur actuelle.";
+  const emptyMessage = options.mode === "history" && !data.hasHistory
+    ? "Aucun instantané n’est enregistré. Cliquez sur « Enregistrer l’état du jour » pour commencer l’historique."
+    : options.mode === "history" && !data.hasDetailedHistory
+      ? "Les instantanés existants ne contiennent pas le détail par compte. Enregistrez un nouvel état pour afficher les courbes individuelles."
+      : "Aucun compte ne correspond aux filtres sélectionnés.";
+  const chart = data.series.length ? renderLineChart(data.series, currency) : "";
+  const hasChart = Boolean(chart);
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Vision patrimoniale</p><h1>Courbes & prévisions</h1></div><button data-action="record-snapshot">Enregistrer l’état du jour</button></div>
+    <p class="section-summary">Comparez chaque compte et le total des comptes cochés sur une durée choisie. Les traits pleins représentent les valeurs constatées ; les pointillés représentent les projections.</p>
+    <form class="panel chart-controls" data-form="chart-controls">
+      <div class="chart-control-grid">
+        ${input("duration", durationLabel, options.duration, { type: "number", min: 1, max: 50, step: 1, required: true })}
+        ${select("mode", "Affichage", options.mode, [["combined", "Historique + prévision"], ["history", "Historique seulement"], ["projection", "Prévision seulement"]])}
+        <label class="checkbox-field chart-global-toggle"><input type="checkbox" name="showGlobal" ${options.showGlobal ? "checked" : ""}> Afficher la courbe globale</label>
+      </div>
+      <p class="field-help">${escapeHtml(durationHelp)}</p>
+      <fieldset class="chart-filter-group"><legend>Types de comptes</legend><div class="chart-filter-list">${CHART_TYPES.map(type => `<label class="checkbox-field"><input type="checkbox" data-chart-type="${type.id}" ${options.types[type.id] !== false ? "checked" : ""}> ${escapeHtml(type.label)}</label>`).join("")}</div></fieldset>
+      <fieldset class="chart-filter-group"><legend>Comptes affichés</legend>${data.accounts.length ? `<div class="chart-account-filters">${data.accounts.map(account => `<label class="checkbox-field chart-account-filter"><input type="checkbox" data-chart-account="${escapeHtml(account.key)}" ${options.accounts[account.key] !== false ? "checked" : ""}><span><strong>${escapeHtml(account.name)}</strong><small>${escapeHtml(chartTypeLabel(account.type))} · ${account.isCurrent ? escapeHtml(formatCurrency(account.currentValue, currency)) : "historique seulement"}</small></span></label>`).join("")}</div>` : empty("Ajoutez un compte pour afficher ses courbes.")}</fieldset>
+      <div class="toolbar chart-actions"><button class="primary" type="submit">Appliquer les filtres</button><button type="button" data-action="chart-reset">Réinitialiser</button></div>
+    </form>
+    <div class="metrics-grid chart-metrics">
+      ${metric("Patrimoine net actuel", formatCurrency(totals.netWorth, currency), "Tous les comptes, sans filtre")}
+      ${metric(options.mode === "history" ? "Dernière valeur affichée" : "Valeur à l’horizon", globalEndpoint ? formatCurrency(globalEndpoint.value, currency) : "—", globalEndpoint ? globalEndpoint.date : options.showGlobal ? "Aucune valeur avec ces filtres" : "Courbe globale masquée")}
+      ${metric("Versements mensuels prévus", formatCurrency(monthlySavings, currency), "Tous les comptes d’épargne")}
+      ${metric("Comptes dans le graphique", String(data.series.filter(candidate => candidate.type !== "global").length), modeLabels[options.mode])}
+    </div>
+    <article class="panel chart-panel"><div class="section-heading"><div><p class="eyebrow">${escapeHtml(modeLabels[options.mode])}</p><h2>Évolution du ${escapeHtml(data.startDate)} au ${escapeHtml(data.endDate)}</h2></div></div>
+      ${hasChart ? chart : empty(emptyMessage)}
+      ${hasChart ? renderChartLegend(data.series, currency) : ""}
+    </article>
+    ${hasChart ? `<article class="panel"><h2>Valeurs aux extrémités</h2><div class="table-scroll"><table><thead><tr><th>Courbe</th><th>Type</th><th>Première date</th><th>Première valeur</th><th>Dernière date</th><th>Dernière valeur</th></tr></thead><tbody>${data.series.map(candidate => {
+      const points = [...candidate.actualPoints, ...candidate.projectedPoints].sort((left, right) => left.date.localeCompare(right.date));
+      const first = points[0];
+      const last = points[points.length - 1];
+      return `<tr><td><strong>${escapeHtml(candidate.label)}</strong></td><td>${escapeHtml(chartTypeLabel(candidate.type))}</td><td>${escapeHtml(first.date)}</td><td>${escapeHtml(formatCurrency(first.value, currency))}</td><td>${escapeHtml(last.date)}</td><td>${escapeHtml(formatCurrency(last.value, currency))}</td></tr>`;
+    }).join("")}</tbody></table></div></article>` : ""}
+    <p class="notice"><strong>Hypothèses de prévision :</strong> taux annuels bornés entre −100 % et +100 %, convertis en taux mensuels équivalents et composés mensuellement ; versements d’épargne ajoutés en fin de mois. Hors fiscalité, inflation et amortissement des crédits. Pour l’immobilier, la valeur nette projetée déduit un capital restant dû constant ; les loyers et charges ne sont pas capitalisés. Les versements mensuels sont des hypothèses, pas des mouvements bancaires automatiques.</p>
+    ${vault.snapshots.some(snapshot => !Array.isArray(snapshot.accounts)) ? `<p class="notice">Les instantanés enregistrés avant cette version ne contiennent pas le détail par compte : ils alimentent seulement la courbe globale non filtrée. Ils sont ignorés pour les courbes individuelles et les totaux filtrés. Enregistrez un nouvel instantané pour constituer l’historique individuel.</p>` : ""}
+  </section>`;
+}
+
 function renderSavings(vault) {
   const currency = vault.baseCurrency;
   return `<section>
     <div class="section-heading"><div><p class="eyebrow">Liquidités et projets</p><h1>Épargne</h1></div></div>
     ${toolbar("savings")}
-    ${vault.savings.length ? `<div class="table-scroll"><table><thead><tr><th>Compte</th><th>Solde</th><th>Objectif</th><th>Progression</th><th>Actions</th></tr></thead><tbody>${vault.savings.map(account => {
+    ${vault.savings.length ? `<div class="table-scroll"><table><thead><tr><th>Compte</th><th>Solde</th><th>Rendement annuel</th><th>Versement mensuel</th><th>Objectif</th><th>Progression</th><th>Actions</th></tr></thead><tbody>${vault.savings.map(account => {
       const progress = account.goalAmount > 0 ? Math.max(0, Math.min(100, account.balance / account.goalAmount * 100)) : null;
-      return `<tr><td><strong>${escapeHtml(account.name)}</strong>${account.goalDate ? `<small>Objectif : ${escapeHtml(account.goalDate)}</small>` : ""}</td><td>${escapeHtml(formatCurrency(account.balance, currency))}</td><td>${account.goalAmount > 0 ? escapeHtml(formatCurrency(account.goalAmount, currency)) : "—"}</td><td>${progress === null ? "—" : `<progress max="100" value="${progress}" aria-label="Progression de ${escapeHtml(account.name)}"></progress><small>${formatPercent(progress)}</small>`}</td><td>${actions("savings", account.id, `<button data-action="transaction" data-id="${escapeHtml(account.id)}">Mouvement</button>`)}</td></tr>
-        <tr class="details-row"><td colspan="5"><details><summary>Historique des mouvements (${account.transactions.length})</summary>${account.transactions.length ? `<ul class="transaction-list">${[...account.transactions].reverse().map(transaction => `<li><span>${escapeHtml(transaction.date)} · ${transaction.type === "deposit" ? "Versement" : "Retrait"}${transaction.note ? ` · ${escapeHtml(transaction.note)}` : ""}</span><strong>${transaction.type === "deposit" ? "+" : "−"}${escapeHtml(formatCurrency(transaction.amount, currency))}</strong></li>`).join("")}</ul>` : empty("Aucun mouvement enregistré.")}</details></td></tr>`;
+      return `<tr><td><strong>${escapeHtml(account.name)}</strong>${account.goalDate ? `<small>Objectif : ${escapeHtml(account.goalDate)}</small>` : ""}</td><td>${escapeHtml(formatCurrency(account.balance, currency))}</td><td>${escapeHtml(formatPercent(account.annualReturnRate * 100))}</td><td>${escapeHtml(formatCurrency(account.monthlyContribution, currency))}<small>prévision uniquement</small></td><td>${account.goalAmount > 0 ? escapeHtml(formatCurrency(account.goalAmount, currency)) : "—"}</td><td>${progress === null ? "—" : `<progress max="100" value="${progress}" aria-label="Progression de ${escapeHtml(account.name)}"></progress><small>${formatPercent(progress)}</small>`}</td><td>${actions("savings", account.id, `<button data-action="transaction" data-id="${escapeHtml(account.id)}">Mouvement</button>`)}</td></tr>
+        <tr class="details-row"><td colspan="7"><details><summary>Historique des mouvements (${account.transactions.length})</summary>${account.transactions.length ? `<ul class="transaction-list">${[...account.transactions].reverse().map(transaction => `<li><span>${escapeHtml(transaction.date)} · ${transaction.type === "deposit" ? "Versement" : "Retrait"}${transaction.note ? ` · ${escapeHtml(transaction.note)}` : ""}</span><strong>${transaction.type === "deposit" ? "+" : "−"}${escapeHtml(formatCurrency(transaction.amount, currency))}</strong></li>`).join("")}</ul>` : empty("Aucun mouvement enregistré.")}</details></td></tr>`;
     }).join("")}</tbody></table></div>` : empty("Ajoutez un compte d’épargne ou importez un fichier CSV.")}
   </section>`;
 }
@@ -2796,9 +3485,9 @@ function renderInvestments(vault) {
     <div class="section-heading"><div><p class="eyebrow">Portefeuille</p><h1>Investissements</h1></div></div>
     ${toolbar("investments")}
     <p class="section-summary">Valeur actuelle : <strong>${escapeHtml(formatCurrency(totals.investments, currency))}</strong> · Capital investi : <strong>${escapeHtml(formatCurrency(totals.investedCapital, currency))}</strong> · Performance latente : <strong>${escapeHtml(formatCurrency(totals.investmentGain, currency))}</strong></p>
-    ${vault.investments.length ? `<div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th>Prix d’achat</th><th>Prix actuel</th><th>Valeur</th><th>Performance</th><th>Actions</th></tr></thead><tbody>${vault.investments.map(investment => {
+    ${vault.investments.length ? `<div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th>Prix d’achat</th><th>Prix actuel</th><th>Rendement annuel</th><th>Valeur</th><th>Performance</th><th>Actions</th></tr></thead><tbody>${vault.investments.map(investment => {
       const result = calculateInvestment(investment);
-      return `<tr><td><strong>${escapeHtml(investment.name)}</strong><small>${escapeHtml(investment.currency)}</small></td><td>${escapeHtml(investment.type)}</td><td>${escapeHtml(formatNumber(investment.quantity, 6))}</td><td>${escapeHtml(formatCurrency(investment.purchasePrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(investment.currentPrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(result.currentValue, investment.currency))}</td><td class="${result.gain >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.gain, investment.currency))}<small>${formatPercent(result.gainPercent)}</small></td><td>${actions("investments", investment.id)}</td></tr>`;
+      return `<tr><td><strong>${escapeHtml(investment.name)}</strong><small>${escapeHtml(investment.currency)}</small></td><td>${escapeHtml(investment.type)}</td><td>${escapeHtml(formatNumber(investment.quantity, 6))}</td><td>${escapeHtml(formatCurrency(investment.purchasePrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(investment.currentPrice, investment.currency))}</td><td>${escapeHtml(formatPercent(investment.annualReturnRate * 100))}</td><td>${escapeHtml(formatCurrency(result.currentValue, investment.currency))}</td><td class="${result.gain >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.gain, investment.currency))}<small>${formatPercent(result.gainPercent)}</small></td><td>${actions("investments", investment.id)}</td></tr>`;
     }).join("")}</tbody></table></div>` : empty("Ajoutez une action, un ETF, une crypto ou un autre investissement.")}
   </section>`;
 }
@@ -2814,6 +3503,7 @@ function renderProperties(vault) {
         ${property.address ? `<p>${escapeHtml(property.address)}</p>` : ""}
         <dl class="summary-list">
           <div><dt>Valeur actuelle</dt><dd>${escapeHtml(formatCurrency(property.currentValue, currency))}</dd></div>
+          <div><dt>Appréciation annuelle moyenne</dt><dd>${escapeHtml(formatPercent(property.annualGrowthRate * 100))}</dd></div>
           <div><dt>Coût d’acquisition</dt><dd>${escapeHtml(formatCurrency(result.totalPurchaseCost, currency))}</dd></div>
           <div><dt>Capital restant dû</dt><dd>${escapeHtml(formatCurrency(property.loanOutstanding, currency))}</dd></div>
           <div><dt>Valeur nette du bien</dt><dd>${escapeHtml(formatCurrency(result.equity, currency))}</dd></div>
@@ -2844,14 +3534,15 @@ function renderData(state) {
 
 function renderApp(state) {
   const views = {
-    dashboard: renderDashboard,
-    savings: renderSavings,
-    investments: renderInvestments,
-    properties: renderProperties,
+    dashboard: () => renderDashboard(state.vault),
+    forecast: () => renderForecast(state),
+    savings: () => renderSavings(state.vault),
+    investments: () => renderInvestments(state.vault),
+    properties: () => renderProperties(state.vault),
     data: () => renderData(state)
   };
-  const renderView = views[state.currentView] || renderDashboard;
-  return renderShell(state, renderView(state.vault));
+  const renderView = views[state.currentView] || views.dashboard;
+  return renderShell(state, renderView());
 }
 
 function renderItemFields(type, item = {}) {
@@ -2859,6 +3550,8 @@ function renderItemFields(type, item = {}) {
     return [
       input("name", "Nom du compte", item.name || "", { required: true }),
       input("balance", "Solde initial ou actuel", item.balance ?? 0, { type: "number", step: "0.01", required: true }),
+      input("annualReturnRate", "Rendement annuel moyen (%)", percentValue(item.annualReturnRate), { type: "number", min: -100, max: 100, step: "0.01" }),
+      input("monthlyContribution", "Versement mensuel prévu (€)", item.monthlyContribution ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("goalAmount", "Objectif (€)", item.goalAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("goalDate", "Date de l’objectif", item.goalDate || "", { type: "date" })
     ].join("");
@@ -2870,6 +3563,7 @@ function renderItemFields(type, item = {}) {
       input("quantity", "Quantité", item.quantity ?? "", { type: "number", min: 0, step: "any", required: true }),
       input("purchasePrice", "Prix d’achat unitaire", item.purchasePrice ?? "", { type: "number", min: 0, step: "any", required: true }),
       input("currentPrice", "Prix actuel unitaire", item.currentPrice ?? "", { type: "number", min: 0, step: "any", required: true }),
+      input("annualReturnRate", "Rendement annuel moyen (%)", percentValue(item.annualReturnRate), { type: "number", min: -100, max: 100, step: "0.01" }),
       input("currency", "Devise", item.currency || "EUR", { required: true })
     ].join("");
   }
@@ -2881,12 +3575,13 @@ function renderItemFields(type, item = {}) {
       input("purchasePrice", "Prix d’achat", item.purchasePrice ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
       input("purchaseExpenses", "Frais d’acquisition", item.purchaseExpenses ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("currentValue", "Valeur actuelle", item.currentValue ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
+      input("annualGrowthRate", "Appréciation annuelle moyenne (%)", percentValue(item.annualGrowthRate), { type: "number", min: -100, max: 100, step: "0.01" }),
       input("loanAmount", "Montant initial du crédit", item.loanAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("loanOutstanding", "Capital restant dû", item.loanOutstanding ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyLoanPayment", "Mensualité de crédit", item.monthlyLoanPayment ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyRent", "Loyer mensuel brut", item.monthlyRent ?? 0, { type: "number", min: 0, step: "0.01" }),
       input("monthlyCharges", "Charges mensuelles", item.monthlyCharges ?? 0, { type: "number", min: 0, step: "0.01" }),
-      input("vacancyRate", "Vacance locative (%)", (item.vacancyRate ?? 0) * 100, { type: "number", min: 0, step: "0.01" })
+      input("vacancyRate", "Vacance locative (%)", percentValue(item.vacancyRate), { type: "number", min: 0, step: "0.01" })
     ].join("");
   }
   if (type === "transaction") {
@@ -2906,6 +3601,149 @@ exports.renderUnlock = renderUnlock;
 exports.renderRecovery = renderRecovery;
 exports.renderApp = renderApp;
 exports.renderItemFields = renderItemFields;
+};
+__modules["js/charts.js"] = function(exports, require) {
+const { escapeHtml, formatCurrency } = require("js/utils.js");
+
+const WIDTH = 960;
+const HEIGHT = 420;
+const MARGIN = { top: 24, right: 24, bottom: 64, left: 92 };
+const DAY = 24 * 60 * 60 * 1000;
+
+function time(date) {
+  return Date.parse(`${date}T00:00:00Z`);
+}
+
+function compactCurrency(value, currency) {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency,
+    notation: "compact",
+    maximumFractionDigits: 1
+  }).format(value);
+}
+
+function dateLabel(value, range) {
+  const options = range > 3 * 365 * DAY
+    ? { year: "numeric", timeZone: "UTC" }
+    : range > 90 * DAY
+      ? { month: "short", year: "numeric", timeZone: "UTC" }
+      : { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" };
+  return new Intl.DateTimeFormat("fr-FR", options).format(new Date(value));
+}
+
+function validPoints(points) {
+  const byDate = new Map();
+  for (const point of Array.isArray(points) ? points : []) {
+    if (!point || point.value === null || point.value === "") {
+      continue;
+    }
+    const value = Number(point.value);
+    const timestamp = time(point.date);
+    const date = String(point.date ?? "");
+    if (Number.isFinite(value) && Number.isFinite(timestamp) && date) {
+      byDate.set(date, { date, value, timestamp });
+    }
+  }
+  return [...byDate.values()].sort((left, right) => left.timestamp - right.timestamp);
+}
+
+function normalizeSeries(series) {
+  return (Array.isArray(series) ? series : []).map(candidate => ({
+    ...candidate,
+    actualPoints: validPoints(candidate?.actualPoints),
+    projectedPoints: validPoints(candidate?.projectedPoints)
+  })).filter(candidate => candidate.actualPoints.length || candidate.projectedPoints.length);
+}
+
+function pointsOf(series) {
+  return [...series.actualPoints, ...series.projectedPoints];
+}
+
+function linePoints(points, x, y) {
+  return points.map(point => `${x(point.timestamp).toFixed(2)},${y(point.value).toFixed(2)}`).join(" ");
+}
+
+function renderLine(points, color, projected, label, currency, x, y, global) {
+  if (!points.length) {
+    return "";
+  }
+  const title = `${label} · ${projected ? "prévision" : "constaté"}`;
+  const stroke = escapeHtml(color);
+  if (points.length === 1) {
+    const point = points[0];
+    return `<circle cx="${x(point.timestamp).toFixed(2)}" cy="${y(point.value).toFixed(2)}" r="4" fill="${stroke}"><title>${escapeHtml(title)} · ${escapeHtml(point.date)} · ${escapeHtml(formatCurrency(point.value, currency))}</title></circle>`;
+  }
+  return `<polyline points="${linePoints(points, x, y)}" fill="none" stroke="${stroke}" stroke-width="${global ? 4 : 2.5}" ${projected ? "stroke-dasharray=\"8 5\"" : ""} stroke-linejoin="round" stroke-linecap="round"><title>${escapeHtml(title)}</title></polyline>`;
+}
+
+function renderEndpoint(points, color, label, currency, x, y) {
+  if (!points.length) {
+    return "";
+  }
+  const point = points[points.length - 1];
+  return `<circle cx="${x(point.timestamp).toFixed(2)}" cy="${y(point.value).toFixed(2)}" r="4.5" fill="${escapeHtml(color)}" stroke="#fff" stroke-width="2"><title>${escapeHtml(label)} · ${escapeHtml(point.date)} · ${escapeHtml(formatCurrency(point.value, currency))}</title></circle>`;
+}
+
+function projectionLine(actualPoints, projectedPoints) {
+  if (!projectedPoints.length) {
+    return [];
+  }
+  if (!actualPoints.length) {
+    return projectedPoints;
+  }
+  const anchor = actualPoints[actualPoints.length - 1];
+  const futurePoints = projectedPoints.filter(point => point.timestamp > anchor.timestamp);
+  return futurePoints.length ? [anchor, ...futurePoints] : projectedPoints;
+}
+
+function renderLineChart(series, currency = "EUR") {
+  const visible = normalizeSeries(series);
+  const points = visible.flatMap(pointsOf);
+  if (!points.length) {
+    return "";
+  }
+  const times = points.map(point => point.timestamp);
+  const values = points.map(point => point.value);
+  let minimumTime = Math.min(...times);
+  let maximumTime = Math.max(...times);
+  if (minimumTime === maximumTime) {
+    minimumTime -= DAY;
+    maximumTime += DAY;
+  }
+  let minimumValue = Math.min(...values);
+  let maximumValue = Math.max(...values);
+  if (minimumValue === maximumValue) {
+    const padding = Math.max(1, Math.abs(minimumValue) * 0.1);
+    minimumValue -= padding;
+    maximumValue += padding;
+  } else {
+    const padding = (maximumValue - minimumValue) * 0.08;
+    minimumValue -= padding;
+    maximumValue += padding;
+  }
+  const innerWidth = WIDTH - MARGIN.left - MARGIN.right;
+  const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const x = value => MARGIN.left + (value - minimumTime) / (maximumTime - minimumTime) * innerWidth;
+  const y = value => MARGIN.top + (maximumValue - value) / (maximumValue - minimumValue) * innerHeight;
+  const timeRange = maximumTime - minimumTime;
+  const yTicks = Array.from({ length: 5 }, (_, index) => minimumValue + (maximumValue - minimumValue) * index / 4);
+  const xTicks = Array.from({ length: 5 }, (_, index) => minimumTime + timeRange * index / 4);
+  const zeroVisible = minimumValue <= 0 && maximumValue >= 0;
+
+  return `<svg class="line-chart" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Courbes d’évolution du patrimoine">
+    <title>Évolution du patrimoine par compte et global</title>
+    ${yTicks.map(tick => `<line x1="${MARGIN.left}" y1="${y(tick).toFixed(2)}" x2="${WIDTH - MARGIN.right}" y2="${y(tick).toFixed(2)}" stroke="#e2e8f0" stroke-width="1" /><text x="${MARGIN.left - 10}" y="${(y(tick) + 4).toFixed(2)}" text-anchor="end" class="chart-axis-label">${escapeHtml(compactCurrency(tick, currency))}</text>`).join("")}
+    ${zeroVisible ? `<line x1="${MARGIN.left}" y1="${y(0).toFixed(2)}" x2="${WIDTH - MARGIN.right}" y2="${y(0).toFixed(2)}" stroke="#94a3b8" stroke-width="1.5" />` : ""}
+    ${xTicks.map(tick => `<line x1="${x(tick).toFixed(2)}" y1="${MARGIN.top}" x2="${x(tick).toFixed(2)}" y2="${HEIGHT - MARGIN.bottom}" stroke="#f1f5f9" stroke-width="1" /><text x="${x(tick).toFixed(2)}" y="${HEIGHT - MARGIN.bottom + 25}" text-anchor="middle" class="chart-axis-label">${escapeHtml(dateLabel(tick, timeRange))}</text>`).join("")}
+    ${visible.map(candidate => renderLine(candidate.actualPoints, candidate.color, false, candidate.label, currency, x, y, candidate.type === "global")).join("")}
+    ${visible.map(candidate => renderLine(projectionLine(candidate.actualPoints, candidate.projectedPoints), candidate.color, true, candidate.label, currency, x, y, candidate.type === "global")).join("")}
+    ${visible.map(candidate => candidate.projectedPoints.length ? "" : renderEndpoint(candidate.actualPoints, candidate.color, candidate.label, currency, x, y)).join("")}
+    ${visible.map(candidate => renderEndpoint(candidate.projectedPoints, candidate.color, candidate.label, currency, x, y)).join("")}
+  </svg>`;
+}
+
+exports.renderLineChart = renderLineChart;
 };
 globalThis.I_E_CONFIG = {"microsoftClientId":"","redirectUri":"","authority":"https://login.microsoftonline.com/consumers/oauth2/v2.0","graphBaseUrl":"https://graph.microsoft.com/v1.0","scope":"Files.ReadWrite.AppFolder","storageFileName":"patrimoine.json","pbkdf2Iterations":600000,"autonomous":true};
 __require("js/app.js");
