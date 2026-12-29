@@ -69,7 +69,7 @@ mindmap
 
 1. Le code applicatif est statique et ne contient aucun secret.
 2. Les jetons Microsoft restent en mémoire et ne sont jamais écrits dans OneDrive.
-3. La phrase secrète n’est jamais stockée. Les données persistantes sont chiffrées avec AES-GCM et une clé dérivée par PBKDF2.
+3. La phrase secrète n’est jamais stockée. Une clé AES-GCM aléatoire chiffre les données ; elle est encapsulée avec AES-KW par la phrase secrète dérivée via PBKDF2 et par une clé de récupération distincte.
 4. OneDrive ne reçoit que des enveloppes chiffrées dans le dossier applicatif de l’application.
 5. Les écritures distantes détectent les modifications concurrentes avant tout écrasement.
 6. Le mode local de démonstration reste disponible lorsque Microsoft n’est pas configuré.
@@ -79,4 +79,4 @@ mindmap
 - un seul utilisateur et une synchronisation séquentielle entre deux postes ;
 - pas de connexion bancaire ni de cours automatiques ;
 - pas de fusion automatique de modifications concurrentes ;
-- la configuration Microsoft Entra et le'hébergement HTTPS restent à réaliser par le propriétaire du compte.
+- la configuration Microsoft Entra et l’hébergement HTTPS restent à réaliser par le propriétaire du compte.
