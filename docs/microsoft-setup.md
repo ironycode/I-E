@@ -1,6 +1,8 @@
-# Configuration Microsoft et hébergement
+# Configuration Microsoft et hébergement — ancienne version optionnelle
 
-La synchronisation OneDrive nécessite des actions dans votre compte Microsoft. Elles ne sont pas effectuées par le prototype ni par son dépôt.
+> Ce guide concerne uniquement l’ancienne version modulaire avec connecteur Microsoft Graph. Il ne faut pas le suivre pour `i-e-autonome.html` : le fichier autonome ne nécessite ni hébergement, ni Entra, ni identifiant client, ni synchronisation automatique.
+
+La synchronisation OneDrive de cette ancienne version nécessite des actions dans votre compte Microsoft. Elles ne sont pas effectuées par le prototype ni par son dépôt.
 
 ## 1. Enregistrer l’application
 

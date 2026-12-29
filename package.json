@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "build:autonomous": "node scripts/build-autonomous.mjs"
   }
 }
