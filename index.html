@@ -9,10 +9,24 @@
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="initialisation">
-      <h1>I-E</h1>
-      <p>Le socle du prototype de suivi patrimonial est initialisé.</p>
-    </main>
+    <a class="skip-link" href="#main-content">Aller au contenu</a>
+    <div id="app"><main class="auth-layout"><p class="auth-card">Chargement de l’application…</p></main></div>
+    <noscript><p class="notice error">JavaScript est nécessaire pour chiffrer et gérer vos données localement.</p></noscript>
+    <dialog id="item-dialog" aria-labelledby="dialog-title">
+      <form id="item-form">
+        <header class="dialog-header"><h2 id="dialog-title"></h2><button type="button" data-action="close-dialog" aria-label="Fermer">×</button></header>
+        <div id="dialog-fields" class="form-grid"></div>
+        <p id="dialog-error" class="form-error" role="alert"></p>
+        <footer class="dialog-footer"><button type="button" data-action="close-dialog">Annuler</button><button class="primary" type="submit">Enregistrer</button></footer>
+      </form>
+    </dialog>
+    <dialog id="info-dialog" aria-labelledby="info-title">
+      <header class="dialog-header"><h2 id="info-title"></h2><button type="button" data-action="close-dialog" aria-label="Fermer">×</button></header>
+      <div id="info-content"></div>
+      <footer class="dialog-footer"><button type="button" data-action="close-dialog">Fermer</button></footer>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <input id="file-input" type="file" hidden>
     <script type="module" src="js/app.js"></script>
   </body>
 </html>
