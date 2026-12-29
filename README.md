@@ -2,6 +2,17 @@
 
 Prototype d’une application web francophone pour suivre son épargne, ses investissements, sa résidence principale et ses biens locatifs depuis un PC personnel et un PC professionnel.
 
+## Utilisation autonome recommandée
+
+Le livrable principal est **`i-e-autonome.html`**, un fichier unique à télécharger puis à ouvrir directement dans un navigateur récent. Il fonctionne en `file://`, sans serveur, sans installation, sans compte Microsoft et sans Microsoft Entra. L’application ne fait aucun appel réseau dans ce mode.
+
+1. Téléchargez `i-e-autonome.html` depuis le dépôt et copiez-le sur vos postes selon les règles de votre employeur.
+2. Ouvrez le fichier avec votre navigateur, puis créez ou déverrouillez votre coffre chiffré.
+3. Conservez votre phrase secrète et votre clé de récupération hors de l’application.
+4. Pour passer d’un PC à l’autre, exportez le JSON chiffré, déposez-le manuellement sur le site OneDrive, puis téléchargez-le et restaurez-le sur l’autre poste.
+
+La copie locale IndexedDB est optionnelle. Sur un poste partagé ou professionnel, décochez **Conserver une copie chiffrée dans ce navigateur** avant l’ouverture : les données restent en mémoire et doivent être exportées avant de fermer. Voir [Utilisation autonome](docs/autonomous.md) pour le mode opératoire complet et les limites.
+
 ## Fonctionnalités
 
 - tableau de bord : actifs, dettes, patrimoine net, répartition et historique ;
@@ -9,34 +20,40 @@ Prototype d’une application web francophone pour suivre son épargne, ses inve
 - investissements : quantité, prix d’achat, prix actuel, performance et allocation ;
 - immobilier : valeur nette, crédits, loyers, charges, vacance, cash-flow, rendement et cash-on-cash ;
 - import/export CSV et modèles téléchargeables ;
-- sauvegarde/restauration JSON chiffrée ;
-- mode local ou synchronisation OneDrive avec détection de conflits et versions avant écrasement.
+- sauvegarde/restauration JSON chiffrée avec phrase secrète ou clé de récupération ;
+- transfert manuel entre postes via OneDrive, sans synchronisation automatique.
 
-## Démarrage local
+## Développement local optionnel
 
-Aucun paquet npm n’est nécessaire pour exécuter l’application. Servez les fichiers statiques depuis la racine du projet, par exemple :
+Cette section concerne uniquement les sources modulaires historiques, pas le fichier autonome. Aucun paquet npm n’est nécessaire pour exécuter cette version ; servez les fichiers statiques depuis la racine du projet :
 
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Ouvrez ensuite `http://127.0.0.1:8080/index.html` dans un navigateur récent. Ce serveur de développement écoute uniquement en boucle locale. Ne l’exposez pas sur votre réseau.
-
-L’application doit être servie par une origine HTTP(S), pas ouverte directement avec `file://`, car elle utilise des modules JavaScript, `fetch`, Web Crypto et IndexedDB. En production, utilisez un hébergement statique HTTPS.
+Ouvrez ensuite `http://127.0.0.1:8080/index.html`. Ce serveur de développement écoute uniquement en boucle locale et ne doit pas être exposé sur votre réseau. Les modules JavaScript et le `fetch` de configuration de cette version modulaire nécessitent une origine HTTP(S) ; cette contrainte ne s’applique pas à `i-e-autonome.html`.
 
 ## Modes
 
-### Mode local
+### HTML autonome
 
-Le mode local fonctionne sans configuration Microsoft. Il crée un coffre chiffré dans IndexedDB. Une phrase secrète d’au moins 12 caractères et une clé de récupération sont nécessaires.
+Le build intègre les modules, les styles et la configuration dans un seul fichier. La CSP interdit les connexions réseau et la configuration Microsoft est désactivée. Les échanges OneDrive sont exclusivement manuels, par export puis import du JSON chiffré.
 
-La case **Conserver une copie chiffrée dans ce navigateur** peut être décochée avant l’ouverture ou dans l’écran **Données & synchronisation**. Dans ce cas, les données restent uniquement en mémoire et doivent être exportées pour être conservées.
+Pour reconstruire le livrable après une modification des sources :
 
-### Mode OneDrive
+```bash
+npm run build:autonomous
+```
 
-La connexion utilise votre compte Microsoft personnel et le flux Authorization Code avec PKCE. Les données sont chiffrées avant leur envoi dans le dossier applicatif OneDrive, puis dans `patrimoine.json`.
+Ne modifiez pas le HTML généré à la main.
 
-La configuration est désactivée tant que `microsoftClientId` est vide dans `config.json`. Voir [Configuration Microsoft et hébergement](docs/microsoft-setup.md).
+### Version modulaire locale historique
+
+Le mode local historique fonctionne sans configuration Microsoft et crée un coffre chiffré dans IndexedDB. Une phrase secrète d’au moins 12 caractères et une clé de récupération sont nécessaires. La case de persistance permet également un fonctionnement en mémoire uniquement.
+
+### Ancienne synchronisation OneDrive optionnelle
+
+La version modulaire conserve un connecteur Microsoft personnel avec Authorization Code + PKCE, détection de conflits par `eTag` et versions avant écrasement. Ce connecteur n’est pas utilisé par le fichier autonome et ne nécessite aucune configuration pour utiliser le livrable principal. Son guide historique est conservé dans [Configuration Microsoft et hébergement](docs/microsoft-setup.md), mais il ne faut pas suivre ce guide pour la version autonome.
 
 ## Sécurité
 
@@ -45,55 +62,53 @@ La configuration est désactivée tant que `microsoftClientId` est vide dans `co
 - dérivation PBKDF2-SHA256 avec 600 000 itérations par défaut ;
 - nouvel IV aléatoire pour chaque sauvegarde ;
 - phrase secrète et clé de récupération jamais persistées ;
-- jetons Microsoft conservés uniquement en mémoire ; seul le couple PKCE temporaire utilise `sessionStorage` pendant la redirection ;
+- dans la version modulaire uniquement, jetons Microsoft conservés en mémoire et couple PKCE temporaire dans `sessionStorage` ;
 - aucun secret client Microsoft dans le code ;
-- contenus saisis échappés et Content Security Policy sans scripts tiers.
+- contenus saisis échappés et CSP sans scripts tiers ; le build autonome ajoute `connect-src 'none'`.
 
-La perte simultanée de la phrase secrète et de la clé de récupération rend les données irrécupérables. Effacer les données du navigateur supprime également la copie locale : conservez des sauvegardes.
+La perte simultanée de la phrase secrète et de la clé de récupération rend les données irrécupérables. Effacer les données du navigateur supprime également la copie locale : conservez des sauvegardes. Voir [Sécurité et limites](docs/security.md).
 
-Voir [Sécurité et limites](docs/security.md) pour le modèle de menaces et les limites du prototype.
+## Transfert et conflits
 
-## Synchronisation et conflits
+En mode autonome, il n’y a ni synchronisation automatique ni fusion de conflits. Importez la sauvegarde la plus récente avant de modifier les données sur un autre poste, puis exportez une nouvelle version après chaque session. Exportez d’abord toute modification locale non sauvegardée, car une restauration remplace le coffre courant après déverrouillage.
 
-1. L’application lit `patrimoine.json` dans le dossier applicatif OneDrive.
-2. Avant chaque écrasement, elle compare l’`eTag` distant avec celui de la dernière synchronisation.
-3. En cas de changement concurrent, elle refuse l’écrasement et propose d’exporter la version locale.
-4. Sinon, elle copie la version précédente dans `versions/` avant d’écrire la nouvelle version.
-
-La V1 suppose un utilisateur unique et des modifications séquentielles. Elle ne fusionne pas automatiquement deux versions modifiées en parallèle.
+L’ancienne version modulaire OneDrive compare l’`eTag` distant, refuse les écrasements concurrents et copie la version précédente dans `versions/`. Cette mécanique ne s’applique pas aux transferts manuels du fichier autonome.
 
 ## Vérifications
 
-Node.js 22 ou supérieur est nécessaire uniquement pour les tests :
+Node.js 22 ou supérieur est nécessaire uniquement pour les tests et le build :
 
 ```bash
+npm run build:autonomous
 npm test
 npm run check
 ```
 
-Les tests couvrent les calculs, le chiffrement et la récupération, les CSV, PKCE, les conflits OneDrive, le stockage et le rendu des vues. Le parcours navigateur est décrit dans [Vérification](docs/verification.md).
+Les tests couvrent les calculs, le chiffrement et la récupération, les CSV, PKCE, les conflits OneDrive simulés, le stockage et le rendu des vues. Le test autonome reconstruit le HTML et vérifie l’absence de ressources externes ainsi que la CSP sans connexion. Les parcours navigateur et leurs limites sont décrits dans [Vérification](docs/verification.md).
 
 ## Structure
 
+- `i-e-autonome.html` : livrable autonome généré, à ouvrir directement ;
+- `scripts/build-autonomous.mjs` : construction du fichier unique ;
 - `index.html`, `styles.css` : coquille statique et interface responsive ;
 - `js/app.js` : cycle de vie et interactions ;
 - `js/model.js` : modèle et calculs ;
 - `js/crypto.js` : chiffrement et encapsulation des clés ;
-- `js/microsoft.js` : authentification PKCE ;
-- `js/onedrive.js` : Microsoft Graph, versions et conflits ;
-- `js/storage.js` : IndexedDB et stockage mémoire de test ;
+- `js/microsoft.js`, `js/onedrive.js` : connecteur historique optionnel ;
+- `js/storage.js` : IndexedDB et stockage mémoire ;
 - `js/csv.js` : import/export CSV ;
 - `js/views.js` : rendu et échappement HTML ;
-- `tests/` : tests Node sans dépendance.
+- `tests/` : tests Node sans dépendance, dont le contrôle du build autonome.
 
 ## Documentation
 
+- [Utilisation autonome](docs/autonomous.md)
 - [Architecture](docs/architecture.md)
-- [Configuration Microsoft et hébergement](docs/microsoft-setup.md)
 - [Formats CSV](docs/csv.md)
 - [Sécurité et limites](docs/security.md)
 - [Vérification](docs/verification.md)
+- [Ancienne configuration Microsoft optionnelle](docs/microsoft-setup.md)
 
 ## Limites
 
-Prototype non audité indépendamment, sans connexion bancaire, sans cours automatiques, sans conversion de devises et sans fusion temps réel. Chaque coffre utilise une devise unique, EUR par défaut. Les versions OneDrive ne sont pas purgées automatiquement. La récupération est impossible sans l’un des deux secrets. La configuration Microsoft Entra, le consentement OneDrive et l’hébergement HTTPS ne sont pas réalisés par le dépôt.
+Prototype non audité indépendamment, sans connexion bancaire, sans cours automatiques, sans conversion de devises et sans fusion temps réel. Chaque coffre utilise une devise unique, EUR par défaut. Le mode autonome ne détecte pas les modifications concurrentes entre postes et dépend du comportement du navigateur en `file://`. Chromium est validé ; les autres navigateurs doivent être testés avec des données fictives. La récupération est impossible sans l’un des deux secrets.

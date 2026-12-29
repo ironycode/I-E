@@ -5,5 +5,6 @@
   "graphBaseUrl": "https://graph.microsoft.com/v1.0",
   "scope": "Files.ReadWrite.AppFolder",
   "storageFileName": "patrimoine.json",
-  "pbkdf2Iterations": 600000
+  "pbkdf2Iterations": 600000,
+  "autonomous": false
 }

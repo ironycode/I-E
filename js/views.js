@@ -56,26 +56,26 @@ function actions(type, id, extra = "") {
   </div>`;
 }
 
-export function renderWelcome({ microsoftConfigured, persistLocal, error = "", message = "" }) {
+export function renderWelcome({ microsoftConfigured, autonomous = false, persistLocal, error = "", message = "" }) {
   return `<main class="welcome" id="main-content">
     <section class="hero">
       <p class="eyebrow">I-E · Suivi patrimonial</p>
-      <h1>Votre patrimoine, chiffré et synchronisé.</h1>
+      <h1>Votre patrimoine, chiffré et ${autonomous ? "portable" : "synchronisé"}.</h1>
       <p class="lead">Suivez votre épargne, vos investissements, votre résidence principale et vos biens locatifs depuis un navigateur, sans installation.</p>
       <div class="welcome-actions">
         <button class="primary large" data-action="open-local">Ouvrir le mode local</button>
-        <button class="large" data-action="login-onedrive" ${microsoftConfigured ? "" : "disabled"}>Se connecter à OneDrive</button>
+        ${autonomous ? "" : `<button class="large" data-action="login-onedrive" ${microsoftConfigured ? "" : "disabled"}>Se connecter à OneDrive</button>`}
         <button class="large secondary" data-action="import-backup">Restaurer une sauvegarde</button>
       </div>
       <label class="checkbox-field"><input type="checkbox" data-action="toggle-cache" ${persistLocal ? "checked" : ""}> Conserver une copie chiffrée dans ce navigateur</label>
-      ${microsoftConfigured ? "" : `<p class="notice">La connexion OneDrive nécessite un identifiant client Microsoft dans <code>config.json</code>. Le mode local reste entièrement utilisable.</p>`}
+      ${autonomous ? `<p class="notice"><strong>Version autonome, sans serveur ni Entra.</strong> Pour passer d’un PC à l’autre, exportez le JSON chiffré, déposez-le dans OneDrive via son site web, puis importez-le sur l’autre poste.</p>` : microsoftConfigured ? "" : `<p class="notice">La connexion OneDrive nécessite un identifiant client Microsoft dans <code>config.json</code>. Le mode local reste entièrement utilisable.</p>`}
       ${message ? `<p class="notice success">${escapeHtml(message)}</p>` : ""}
       ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
     </section>
     <section class="security-grid" aria-label="Sécurité">
       <article><h2>Chiffrement local</h2><p>Vos données sont chiffrées dans le navigateur avec AES-GCM avant toute sauvegarde.</p></article>
       <article><h2>Double accès</h2><p>Une phrase secrète et une clé de récupération permettent de déverrouiller votre coffre.</p></article>
-      <article><h2>Permissions minimales</h2><p>OneDrive ne reçoit que des données chiffrées dans le dossier isolé de l’application.</p></article>
+      <article><h2>${autonomous ? "Aucun appel réseau" : "Permissions minimales"}</h2><p>${autonomous ? "Le fichier autonome ne contacte aucun service. Les échanges OneDrive sont exclusivement manuels." : "OneDrive ne reçoit que des données chiffrées dans le dossier isolé de l’application."}</p></article>
     </section>
   </main>`;
 }
@@ -269,16 +269,18 @@ function renderProperties(vault) {
 
 function renderData(state) {
   const vault = state.vault;
+  const autonomous = Boolean(state.config?.autonomous);
   return `<section>
     <div class="section-heading"><div><p class="eyebrow">Confidentialité et portabilité</p><h1>Données & synchronisation</h1></div></div>
     <div class="dashboard-grid">
-      <article class="panel"><h2>Session</h2><dl class="summary-list"><div><dt>Mode</dt><dd>${state.mode === "onedrive" ? "OneDrive" : "Local"}</dd></div><div><dt>Révision</dt><dd>${vault.revision}</dd></div><div><dt>État</dt><dd>${state.mode === "onedrive" ? (state.dirty ? "Modifications à synchroniser" : "Synchronisé") : state.persistLocal ? "Copie locale" : "Mémoire uniquement"}</dd></div></dl>
+      <article class="panel"><h2>Session</h2><dl class="summary-list"><div><dt>Mode</dt><dd>${autonomous ? "HTML autonome" : state.mode === "onedrive" ? "OneDrive" : "Local"}</dd></div><div><dt>Révision</dt><dd>${vault.revision}</dd></div><div><dt>État</dt><dd>${state.mode === "onedrive" ? (state.dirty ? "Modifications à synchroniser" : "Synchronisé") : state.persistLocal ? "Copie locale" : "Mémoire uniquement"}</dd></div></dl>
         ${state.mode === "onedrive" ? `<div class="toolbar"><button class="primary" data-action="sync">Envoyer vers OneDrive</button><button data-action="pull-remote">Récupérer OneDrive</button></div>` : `<p>Les données restent dans ce navigateur. Exportez une sauvegarde pour les transférer.</p>`}
       </article>
       <article class="panel"><h2>Copie sur ce poste</h2><label class="checkbox-field"><input type="checkbox" data-action="toggle-cache" ${state.persistLocal ? "checked" : ""}> Conserver une copie chiffrée dans ce navigateur</label><p>Décochez cette option sur un poste partagé ou professionnel. Les jetons Microsoft ne sont jamais persistés.</p></article>
     </div>
+    ${autonomous ? `<article class="panel"><h2>Synchronisation manuelle OneDrive</h2><ol><li>Exportez la sauvegarde chiffrée après vos modifications.</li><li>Déposez ce fichier dans OneDrive via le site web, sans utiliser Microsoft Graph.</li><li>Sur l’autre PC, téléchargez le fichier puis choisissez <strong>Restaurer une sauvegarde</strong>.</li></ol><p>Importez toujours la version la plus récente avant de modifier les données. Le fichier HTML ne synchronise rien automatiquement.</p></article>` : ""}
     <article class="panel"><h2>Sauvegarde et restauration</h2><p>La sauvegarde JSON contient uniquement des données chiffrées. Conservez-la avec votre phrase secrète ou votre clé de récupération.</p><div class="toolbar"><button data-action="export-backup">Exporter la sauvegarde chiffrée</button><button data-action="import-backup">Restaurer une sauvegarde</button><button data-action="signout">Verrouiller le coffre</button><button class="danger" data-action="reset-local">Effacer la copie de ce navigateur</button></div></article>
-    <article class="panel"><h2>Confidentialité</h2><p>Aucune phrase secrète, clé de récupération ou donnée en clair n’est envoyée à OneDrive. Sur le PC professionnel, respectez les règles de votre employeur et utilisez une session navigateur séparée.</p></article>
+    <article class="panel"><h2>Confidentialité</h2><p>Aucune phrase secrète, clé de récupération ou donnée en clair n’est envoyée automatiquement à OneDrive. Sur le PC professionnel, respectez les règles de votre employeur et utilisez une session navigateur séparée.</p></article>
   </section>`;
 }
 

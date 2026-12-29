@@ -1,0 +1,2915 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>I-E — Suivi patrimonial</title>
+    <style>
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17233c;
+  background: #f4f7fb;
+  font-synthesis: none;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --ink: #17233c;
+  --muted: #64748b;
+  --line: #dbe4f0;
+  --panel: #ffffff;
+  --danger: #b42318;
+  --success: #067647;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button.primary {
+  border-color: var(--primary);
+  color: #fff;
+  background: var(--primary);
+}
+
+button.primary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--primary-dark);
+}
+
+button.danger {
+  border-color: #fda29b;
+  color: var(--danger);
+}
+
+button.danger-link {
+  color: var(--danger);
+}
+
+button.large {
+  min-height: 3.25rem;
+  padding-inline: 1.25rem;
+}
+
+button.secondary {
+  background: #eef4ff;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.65rem, 4vw, 2.35rem);
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.05rem;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+.skip-link {
+  position: absolute;
+  top: -5rem;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.75rem;
+  background: #fff;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.welcome {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: clamp(2rem, 7vw, 6rem) 0;
+}
+
+.hero {
+  max-width: 800px;
+}
+
+.hero h1 {
+  max-width: 750px;
+  font-size: clamp(2.2rem, 6vw, 4.5rem);
+  letter-spacing: -0.04em;
+}
+
+.eyebrow {
+  margin-bottom: 0.5rem;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.lead {
+  max-width: 680px;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.welcome-actions,
+.toolbar,
+.row-actions,
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.welcome-actions {
+  margin: 2rem 0 1rem;
+}
+
+.security-grid,
+.metrics-grid,
+.dashboard-grid,
+.property-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.security-grid {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 3rem;
+}
+
+.security-grid article,
+.panel,
+.metric,
+.property-card,
+.auth-card {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+  box-shadow: 0 8px 30px rgb(15 23 42 / 4%);
+}
+
+.security-grid article {
+  padding: 1.25rem;
+}
+
+.security-grid p,
+.panel p,
+.metric p,
+.property-card p {
+  margin-bottom: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.notice {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.65rem;
+  color: #1e40af;
+  background: #eff6ff;
+  line-height: 1.5;
+}
+
+.notice.error,
+.form-error {
+  border-color: #fda29b;
+  color: var(--danger);
+  background: #fff1f0;
+}
+
+.notice.success {
+  border-color: #a6f4c5;
+  color: var(--success);
+  background: #ecfdf3;
+}
+
+.conflict {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 1rem auto 0;
+}
+
+.auth-layout {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1rem;
+}
+
+.auth-card {
+  display: grid;
+  width: min(520px, 100%);
+  gap: 1rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+}
+
+.auth-card p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.55rem;
+  color: var(--ink);
+  background: #fff;
+}
+
+.checkbox-field {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.checkbox-field input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.15rem;
+}
+
+.recovery-key {
+  display: block;
+  padding: 1rem;
+  border: 1px dashed var(--primary);
+  border-radius: 0.65rem;
+  color: #1e3a8a;
+  background: #eff6ff;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  user-select: all;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem max(1rem, calc((100% - 1180px) / 2));
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.topbar > div:first-child {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.topbar strong {
+  color: var(--primary);
+  font-size: 1.35rem;
+}
+
+.topbar-subtitle,
+.footer,
+.small,
+small {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-flex;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  color: #1e40af;
+  background: #dbeafe;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.main-nav {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding: 0.65rem max(1rem, calc((100% - 1180px) / 2));
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.main-nav button {
+  flex: 0 0 auto;
+  border-color: transparent;
+  background: transparent;
+}
+
+.main-nav button[aria-current="page"] {
+  color: var(--primary-dark);
+  background: #eaf1ff;
+}
+
+.content {
+  width: min(1180px, calc(100% - 2rem));
+  min-height: 65vh;
+  margin: 0 auto;
+  padding: 2rem 0;
+}
+
+.app-shell > .notice {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 1rem auto 0;
+}
+
+.footer {
+  padding: 1rem;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.section-heading,
+.property-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.section-heading h1,
+.property-heading h2 {
+  margin-bottom: 0;
+}
+
+.toolbar {
+  margin-bottom: 1rem;
+}
+
+.row-actions {
+  min-width: max-content;
+}
+
+.row-actions button {
+  min-height: 2.25rem;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.metrics-grid {
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 1rem;
+}
+
+.metric {
+  padding: 1.15rem;
+}
+
+.metric h2 {
+  margin-bottom: 0.65rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.metric strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+}
+
+.metric p {
+  font-size: 0.78rem;
+}
+
+.dashboard-grid {
+  grid-template-columns: repeat(2, 1fr);
+  margin-bottom: 1rem;
+}
+
+.panel {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+}
+
+.dashboard-grid .panel {
+  margin-bottom: 0;
+}
+
+.allocation-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+
+.allocation-row > div {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.allocation-row progress,
+td progress {
+  width: 100%;
+  height: 0.65rem;
+  accent-color: var(--primary);
+}
+
+.summary-list {
+  margin: 0;
+}
+
+.summary-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.summary-list > div:last-child {
+  border-bottom: 0;
+}
+
+.summary-list dt {
+  color: var(--muted);
+}
+
+.summary-list dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+
+.history-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+th,
+td {
+  padding: 0.8rem 0.65rem;
+  border-bottom: 1px solid #e8eef5;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+td strong,
+td small {
+  display: block;
+}
+
+td small {
+  margin-top: 0.25rem;
+}
+
+.details-row > td {
+  padding-top: 0;
+  background: #f8fafc;
+}
+
+.transaction-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transaction-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-summary {
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: #eaf1ff;
+  line-height: 1.6;
+}
+
+.positive {
+  color: var(--success);
+}
+
+.negative {
+  color: var(--danger);
+}
+
+.property-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.property-card {
+  padding: 1.25rem;
+}
+
+.property-heading {
+  align-items: flex-start;
+}
+
+.property-heading h2 {
+  margin-top: 0.5rem;
+}
+
+.rental-metrics {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.empty {
+  padding: 1.25rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  color: var(--muted);
+  background: rgb(255 255 255 / 55%);
+}
+
+dialog {
+  width: min(680px, calc(100% - 2rem));
+  max-height: 90vh;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 25%);
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+dialog form,
+#info-dialog {
+  padding: 1.25rem;
+}
+
+#info-dialog {
+  overflow-y: auto;
+}
+
+.dialog-header,
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dialog-header {
+  margin-bottom: 1rem;
+}
+
+.dialog-header h2 {
+  margin: 0;
+}
+
+.dialog-footer {
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.form-error {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 200;
+  max-width: min(420px, calc(100% - 2rem));
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  color: #fff;
+  background: #175cd3;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 20%);
+}
+
+.toast.error {
+  background: var(--danger);
+}
+
+.initialisation {
+  max-width: 42rem;
+  margin: 15vh auto;
+  padding: 2rem;
+}
+
+@media (max-width: 900px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .security-grid,
+  .property-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar,
+  .section-heading,
+  .property-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .topbar-subtitle {
+    display: none;
+  }
+
+  .session-actions {
+    justify-content: space-between;
+  }
+
+  .dashboard-grid,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metrics-grid {
+    gap: 0.65rem;
+  }
+
+  .metric {
+    padding: 0.85rem;
+  }
+
+  .content {
+    padding-top: 1.25rem;
+  }
+
+  .welcome-actions {
+    display: grid;
+  }
+
+  .row-actions {
+    min-width: 0;
+  }
+}
+
+</style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Aller au contenu</a>
+    <div id="app"><main class="auth-layout"><p class="auth-card">Chargement de l’application…</p></main></div>
+    <noscript><p class="notice error">JavaScript est nécessaire pour chiffrer et gérer vos données localement.</p></noscript>
+    <dialog id="item-dialog" aria-labelledby="dialog-title">
+      <form id="item-form">
+        <header class="dialog-header"><h2 id="dialog-title"></h2><button type="button" data-action="close-dialog" aria-label="Fermer">×</button></header>
+        <div id="dialog-fields" class="form-grid"></div>
+        <p id="dialog-error" class="form-error" role="alert"></p>
+        <footer class="dialog-footer"><button type="button" data-action="close-dialog">Annuler</button><button class="primary" type="submit">Enregistrer</button></footer>
+      </form>
+    </dialog>
+    <dialog id="info-dialog" aria-labelledby="info-title">
+      <header class="dialog-header"><h2 id="info-title"></h2><button type="button" data-action="close-dialog" aria-label="Fermer">×</button></header>
+      <div id="info-content"></div>
+      <footer class="dialog-footer"><button type="button" data-action="close-dialog">Fermer</button></footer>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <input id="file-input" type="file" hidden>
+    <script>
+(() => {
+"use strict";
+const __modules = Object.create(null);
+const __cache = Object.create(null);
+function __require(id) {
+  if (__cache[id]) return __cache[id];
+  if (!__modules[id]) throw new Error("Module introuvable : " + id);
+  const exports = {};
+  __cache[id] = exports;
+  __modules[id](exports, __require);
+  return exports;
+}
+__modules["js/app.js"] = function(exports, require) {
+const { createStorage } = require("js/storage.js");
+const {
+  createEncryptionSession,
+  decryptEnvelope,
+  decryptWithSession,
+  encryptWithSession
+} = require("js/crypto.js");
+const { MicrosoftAuth } = require("js/microsoft.js");
+const { OneDriveClient, SyncConflictError } = require("js/onedrive.js");
+const {
+  addSavingsTransaction,
+  createVault,
+  normalizeVault,
+  recordSnapshot,
+  removeVaultItem,
+  upsertVaultItem
+} = require("js/model.js");
+const { csvTemplate, exportCsv, importCsv } = require("js/csv.js");
+const { downloadText, escapeHtml, readFileText } = require("js/utils.js");
+const {
+  renderApp,
+  renderCreateVault,
+  renderItemFields,
+  renderRecovery,
+  renderUnlock,
+  renderWelcome
+} = require("js/views.js");
+
+const app = document.querySelector("#app");
+const itemDialog = document.querySelector("#item-dialog");
+const itemForm = document.querySelector("#item-form");
+const itemFields = document.querySelector("#dialog-fields");
+const itemTitle = document.querySelector("#dialog-title");
+const itemError = document.querySelector("#dialog-error");
+const infoDialog = document.querySelector("#info-dialog");
+const infoContent = document.querySelector("#info-content");
+const fileInput = document.querySelector("#file-input");
+const toastElement = document.querySelector("#toast");
+const CSV_TYPES = ["savings", "investments", "properties"];
+const COLLECTIONS = {
+  savings: "savings",
+  investments: "investments",
+  properties: "properties"
+};
+const TITLES = {
+  savings: "Compte d’épargne",
+  investments: "Investissement",
+  properties: "Bien immobilier",
+  transaction: "Mouvement d’épargne"
+};
+
+function preference() {
+  try {
+    return localStorage.getItem("i-e-persist-local") !== "false";
+  } catch {
+    return true;
+  }
+}
+
+const state = {
+  config: null,
+  storage: createStorage(),
+  vault: null,
+  session: null,
+  mode: "local",
+  currentView: "dashboard",
+  auth: null,
+  oneDrive: null,
+  remoteETag: null,
+  dirty: false,
+  persistLocal: preference(),
+  pending: null,
+  editing: null,
+  fileAction: null,
+  recoveryKey: null,
+  conflict: null,
+  syncMessage: "",
+  microsoftConfigured: false,
+  lastEnvelope: null
+};
+
+let toastTimer;
+
+function toast(message, error = false) {
+  clearTimeout(toastTimer);
+  toastElement.textContent = message;
+  toastElement.className = error ? "toast error" : "toast";
+  toastElement.hidden = false;
+  toastTimer = setTimeout(() => {
+    toastElement.hidden = true;
+  }, 6000);
+}
+
+function handleError(error) {
+  toast(error instanceof Error ? error.message : "Une erreur inattendue est survenue.", true);
+}
+
+function showInfo(title, content) {
+  document.querySelector("#info-title").textContent = title;
+  infoContent.innerHTML = content;
+  infoDialog.showModal();
+}
+
+function showWelcome(error = "", message = "") {
+  app.innerHTML = renderWelcome({
+    microsoftConfigured: state.microsoftConfigured,
+    autonomous: Boolean(state.config?.autonomous),
+    persistLocal: state.persistLocal,
+    error,
+    message
+  });
+}
+
+function render() {
+  if (!state.vault || !state.session) {
+    showWelcome();
+    return;
+  }
+  app.innerHTML = renderApp(state);
+}
+
+function showCreate(mode) {
+  state.mode = mode;
+  app.innerHTML = renderCreateVault(mode);
+}
+
+function showUnlock(envelope, mode, options = {}) {
+  state.pending = {
+    envelope,
+    mode,
+    eTag: options.eTag || null,
+    importing: Boolean(options.importing)
+  };
+  app.innerHTML = renderUnlock({
+    mode,
+    importing: Boolean(options.importing),
+    message: options.message || ""
+  });
+}
+
+async function saveLocal(envelope) {
+  if (state.persistLocal) {
+    await state.storage.saveLocal(envelope);
+  }
+}
+
+async function openLocal() {
+  state.mode = "local";
+  state.oneDrive = null;
+  state.remoteETag = null;
+  const envelope = state.persistLocal ? await state.storage.loadLocal() : null;
+  if (envelope) {
+    showUnlock(envelope, "local");
+  } else {
+    showCreate("local");
+  }
+}
+
+async function login() {
+  if (!state.auth) {
+    throw new Error("Configurez d’abord microsoftClientId dans config.json.");
+  }
+  const url = await state.auth.beginSignIn();
+  window.location.assign(url);
+}
+
+function oneDrive() {
+  if (!state.auth || !state.oneDrive) {
+    throw new Error("Connectez-vous d’abord à OneDrive.");
+  }
+  state.oneDrive.setAccessToken(state.auth.getAccessToken());
+  return state.oneDrive;
+}
+
+async function startOneDrive() {
+  state.mode = "onedrive";
+  state.oneDrive = new OneDriveClient(state.config, {
+    accessToken: state.auth.getAccessToken()
+  });
+  const remote = await oneDrive().pull();
+  if (remote.envelope) {
+    showUnlock(remote.envelope, "onedrive", { eTag: remote.eTag });
+    return;
+  }
+  const local = state.persistLocal ? await state.storage.loadLocal() : null;
+  if (local) {
+    showUnlock(local, "onedrive", {
+      eTag: null,
+      message: "Aucun fichier distant n’existe encore. Les données locales seront envoyées vers OneDrive après déverrouillage."
+    });
+    return;
+  }
+  showCreate("onedrive");
+}
+
+async function pushEnvelope(envelope) {
+  try {
+    const result = await oneDrive().push(envelope, state.remoteETag);
+    state.remoteETag = result.eTag;
+    state.dirty = false;
+    state.conflict = null;
+    state.syncMessage = "Synchronisation OneDrive terminée.";
+  } catch (error) {
+    if (error instanceof SyncConflictError) {
+      state.conflict = { envelope };
+      state.dirty = true;
+      state.syncMessage = error.message;
+      return;
+    }
+    throw error;
+  }
+}
+
+async function persistAndRender() {
+  const envelope = await encryptWithSession(state.vault, state.session);
+  state.lastEnvelope = envelope;
+  await saveLocal(envelope);
+  state.dirty = state.mode === "onedrive";
+  if (state.mode === "onedrive") {
+    await pushEnvelope(envelope);
+  }
+  render();
+}
+
+async function pullRemote() {
+  if (state.conflict && !window.confirm("Remplacer les données locales par la version OneDrive ? Exportez d’abord votre version locale si nécessaire.")) {
+    return;
+  }
+  const remote = await oneDrive().pull();
+  if (!remote.envelope) {
+    state.syncMessage = "Aucun fichier de données sur OneDrive.";
+    render();
+    return;
+  }
+  if (!state.conflict && state.dirty && remote.eTag !== state.remoteETag) {
+    state.conflict = { envelope: await encryptWithSession(state.vault, state.session) };
+    state.syncMessage = "La version OneDrive et la version locale ont toutes les deux changé.";
+    render();
+    return;
+  }
+  if (!state.conflict && remote.eTag === state.remoteETag) {
+    state.syncMessage = "Les données sont déjà à jour.";
+    render();
+    return;
+  }
+  try {
+    const data = await decryptWithSession(remote.envelope, state.session);
+    state.vault = normalizeVault(data);
+    state.remoteETag = remote.eTag;
+    state.conflict = null;
+    state.dirty = false;
+    state.syncMessage = "Version OneDrive chargée.";
+    await saveLocal(remote.envelope);
+    render();
+  } catch {
+    showUnlock(remote.envelope, "onedrive", {
+      eTag: remote.eTag,
+      message: "Cette version distante nécessite votre phrase secrète ou votre clé de récupération."
+    });
+  }
+}
+
+async function exportBackup() {
+  if (!state.vault || !state.session) {
+    throw new Error("Déverrouillez d’abord un coffre.");
+  }
+  const envelope = await encryptWithSession(state.vault, state.session);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  downloadText(
+    `i-e-sauvegarde-${timestamp}-r${state.vault.revision}.json`,
+    JSON.stringify(envelope, null, 2),
+    "application/json;charset=utf-8"
+  );
+}
+
+function openItemDialog(type, id = null) {
+  const collection = COLLECTIONS[type];
+  const item = collection && id
+    ? state.vault[collection].find(candidate => candidate.id === id)
+    : type === "investments" ? { currency: state.vault.baseCurrency } : {};
+  if (collection && id && !item) {
+    throw new Error("Élément introuvable.");
+  }
+  state.editing = { type, id, accountId: type === "transaction" ? id : null };
+  itemTitle.textContent = `${id && type !== "transaction" ? "Modifier" : "Ajouter"} · ${TITLES[type]}`;
+  itemError.textContent = "";
+  itemFields.innerHTML = renderItemFields(type, item || {});
+  itemDialog.showModal();
+}
+
+async function deleteItem(type, id) {
+  const collection = COLLECTIONS[type];
+  if (!collection) {
+    throw new Error("Type d’élément inconnu.");
+  }
+  const item = state.vault[collection].find(candidate => candidate.id === id);
+  if (!window.confirm(`Supprimer « ${item?.name || "cet élément"} » ?`)) {
+    return;
+  }
+  state.vault = removeVaultItem(state.vault, collection, id);
+  await persistAndRender();
+  toast("Élément supprimé.");
+}
+
+async function handleItemSubmit() {
+  const data = Object.fromEntries(new FormData(itemForm).entries());
+  const { type, id, accountId } = state.editing;
+  if (type === "transaction") {
+    state.vault = addSavingsTransaction(state.vault, accountId, data);
+  } else {
+    const collection = COLLECTIONS[type];
+    const existing = id ? state.vault[collection].find(candidate => candidate.id === id) : null;
+    const payload = { ...existing, ...data, id: id || undefined };
+    if (type === "properties") {
+      payload.vacancyRate = Number(data.vacancyRate || 0) / 100;
+    }
+    if (type === "investments") {
+      payload.updatedAt = new Date().toISOString();
+    }
+    state.vault = upsertVaultItem(state.vault, collection, payload);
+  }
+  itemDialog.close();
+  await persistAndRender();
+  toast("Modification enregistrée.");
+}
+
+async function handleFile(file) {
+  const action = state.fileAction;
+  state.fileAction = null;
+  fileInput.value = "";
+  if (!action || !file) {
+    return;
+  }
+  const content = await readFileText(file);
+  if (action.kind === "backup") {
+    const envelope = JSON.parse(content);
+    showUnlock(envelope, state.vault ? state.mode : "local", {
+      importing: true,
+      eTag: state.remoteETag,
+      message: "Déverrouillez la sauvegarde pour la restaurer."
+    });
+    return;
+  }
+  const result = importCsv(state.vault, action.type, content);
+  state.vault = result.vault;
+  await persistAndRender();
+  toast(`${result.imported} ligne(s) importée(s).`);
+  if (result.errors.length) {
+    showInfo("Lignes non importées", `<ul>${result.errors.map(error => `<li>${escapeHtml(error)}</li>`).join("")}</ul>`);
+  }
+}
+
+async function handleAction(action, element) {
+  const { type, id, view } = element.dataset;
+  if (action === "open-local") {
+    await openLocal();
+  } else if (action === "login-onedrive") {
+    await login();
+  } else if (action === "back") {
+    lock();
+  } else if (action === "nav") {
+    if (Object.keys(COLLECTIONS).includes(view) || ["dashboard", "data"].includes(view)) {
+      state.currentView = view;
+      state.syncMessage = "";
+      render();
+    }
+  } else if (action === "add") {
+    openItemDialog(type);
+  } else if (action === "edit") {
+    openItemDialog(type, id);
+  } else if (action === "transaction") {
+    openItemDialog("transaction", id);
+  } else if (action === "delete") {
+    await deleteItem(type, id);
+  } else if (action === "close-dialog") {
+    element.closest("dialog")?.close();
+  } else if (action === "record-snapshot") {
+    state.vault = recordSnapshot(state.vault);
+    await persistAndRender();
+    toast("Instantané enregistré.");
+  } else if (action === "export-csv" && CSV_TYPES.includes(type)) {
+    downloadText(`i-e-${type}-${new Date().toISOString().slice(0, 10)}.csv`, exportCsv(state.vault, type), "text/csv;charset=utf-8");
+  } else if (action === "csv-template" && CSV_TYPES.includes(type)) {
+    downloadText(`i-e-modele-${type}.csv`, csvTemplate(type), "text/csv;charset=utf-8");
+  } else if (action === "import-csv" && CSV_TYPES.includes(type)) {
+    state.fileAction = { kind: "csv", type };
+    fileInput.accept = ".csv,text/csv";
+    fileInput.click();
+  } else if (action === "export-backup") {
+    await exportBackup();
+  } else if (action === "import-backup") {
+    state.fileAction = { kind: "backup" };
+    fileInput.accept = ".json,application/json";
+    fileInput.click();
+  } else if (action === "sync") {
+    const envelope = await encryptWithSession(state.vault, state.session);
+    state.lastEnvelope = envelope;
+    await saveLocal(envelope);
+    await pushEnvelope(envelope);
+    render();
+  } else if (action === "pull-remote") {
+    await pullRemote();
+  } else if (action === "signout") {
+    lock();
+  } else if (action === "reset-local") {
+    if (window.confirm("Effacer définitivement la copie chiffrée de ce navigateur ? La copie OneDrive ne sera pas supprimée.")) {
+      await state.storage.clearLocal();
+      lock("Copie locale effacée.");
+    }
+  } else if (action === "copy-recovery") {
+    await navigator.clipboard.writeText(state.recoveryKey);
+    toast("Clé copiée.");
+  } else if (action === "download-recovery") {
+    downloadText("i-e-cle-recuperation.txt", `${state.recoveryKey}\n`, "text/plain;charset=utf-8");
+  } else if (action === "finish-recovery") {
+    state.recoveryKey = null;
+    await persistAndRender();
+    toast("Coffre créé.");
+  }
+}
+
+function lock(message = "Coffre verrouillé.") {
+  state.auth?.signOut();
+  state.vault = null;
+  state.session = null;
+  state.oneDrive = null;
+  state.remoteETag = null;
+  state.pending = null;
+  state.conflict = null;
+  state.dirty = false;
+  state.syncMessage = "";
+  state.recoveryKey = null;
+  state.lastEnvelope = null;
+  state.editing = null;
+  state.fileAction = null;
+  state.currentView = "dashboard";
+  showWelcome("", message);
+}
+
+async function handleForm(form) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  if (form.dataset.form === "create-vault") {
+    if (data.passphrase !== data.confirmation) {
+      throw new Error("Les deux phrases secrètes ne correspondent pas.");
+    }
+    const { session, recoveryKey } = await createEncryptionSession(
+      data.passphrase,
+      state.config.pbkdf2Iterations
+    );
+    state.session = session;
+    state.vault = createVault();
+    state.mode = data.mode;
+    state.recoveryKey = recoveryKey;
+    state.remoteETag = null;
+    state.dirty = true;
+    state.conflict = null;
+    app.innerHTML = renderRecovery(recoveryKey);
+    return;
+  }
+  if (form.dataset.form === "unlock") {
+    const pending = state.pending;
+    if (!pending) {
+      throw new Error("Aucune sauvegarde à déverrouiller.");
+    }
+    const credential = data.credentialType === "recovery"
+      ? { recoveryKey: data.credential }
+      : { passphrase: data.credential };
+    const result = await decryptEnvelope(pending.envelope, credential);
+    state.session = result.session;
+    state.vault = normalizeVault(result.data);
+    state.mode = pending.mode;
+    state.remoteETag = pending.eTag;
+    state.pending = null;
+    state.conflict = null;
+    state.currentView = "dashboard";
+    state.dirty = pending.importing || (state.mode === "onedrive" && !pending.eTag);
+    await saveLocal(pending.envelope);
+    if (pending.importing || state.dirty) {
+      await persistAndRender();
+      toast(pending.importing ? "Sauvegarde restaurée." : "Coffre déverrouillé.");
+    } else {
+      state.syncMessage = "Coffre déverrouillé.";
+      render();
+    }
+  }
+}
+
+document.addEventListener("click", async event => {
+  const element = event.target.closest("[data-action]");
+  if (!element || element.dataset.action === "toggle-cache") {
+    return;
+  }
+  event.preventDefault();
+  element.disabled = true;
+  try {
+    await handleAction(element.dataset.action, element);
+  } catch (error) {
+    handleError(error);
+  } finally {
+    element.disabled = false;
+  }
+});
+
+document.addEventListener("submit", async event => {
+  const form = event.target;
+  if (form !== itemForm && !form.dataset.form) {
+    return;
+  }
+  event.preventDefault();
+  const submit = form.querySelector("[type='submit']");
+  submit.disabled = true;
+  itemError.textContent = "";
+  try {
+    if (form === itemForm) {
+      await handleItemSubmit();
+    } else {
+      await handleForm(form);
+    }
+  } catch (error) {
+    if (form === itemForm) {
+      itemError.textContent = error.message;
+    } else {
+      handleError(error);
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.addEventListener("change", async event => {
+  try {
+    if (event.target === fileInput) {
+      await handleFile(fileInput.files[0]);
+    } else if (event.target.dataset.action === "toggle-cache") {
+      state.persistLocal = event.target.checked;
+      try {
+        localStorage.setItem("i-e-persist-local", String(state.persistLocal));
+      } catch {
+        toast("La préférence ne peut pas être conservée dans ce navigateur.", true);
+      }
+      if (!state.persistLocal) {
+        try {
+          await state.storage.clearLocal();
+          toast("Copie locale désactivée et effacée.");
+        } catch {
+          toast("Mode mémoire activé. La copie locale n’a pas pu être effacée ; exportez vos données avant de fermer.", true);
+        }
+      } else if (state.vault && state.session) {
+        await saveLocal(await encryptWithSession(state.vault, state.session));
+        toast("Copie locale chiffrée activée.");
+      }
+    }
+  } catch (error) {
+    handleError(error);
+  }
+});
+
+async function loadConfig() {
+  if (globalThis.I_E_CONFIG) {
+    return globalThis.I_E_CONFIG;
+  }
+  const response = await fetch("config.json", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Impossible de charger config.json.");
+  }
+  return response.json();
+}
+
+async function initialize() {
+  try {
+    state.config = await loadConfig();
+    state.microsoftConfigured = Boolean(state.config.microsoftClientId) && !state.config.autonomous;
+    if (state.microsoftConfigured) {
+      state.auth = new MicrosoftAuth(state.config, {
+        redirectUri: state.config.redirectUri || `${window.location.origin}${window.location.pathname}`
+      });
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("code") || url.searchParams.has("error")) {
+      if (!state.auth) {
+        throw new Error("La connexion Microsoft n’est pas configurée.");
+      }
+      app.innerHTML = "<main class=\"auth-layout\"><p class=\"auth-card\">Connexion Microsoft en cours…</p></main>";
+      await state.auth.handleCallback(window.location.href);
+      window.history.replaceState(null, "", window.location.pathname);
+      await startOneDrive();
+    } else {
+      showWelcome();
+    }
+  } catch (error) {
+    showWelcome(error.message);
+  }
+}
+
+initialize();
+
+
+};
+__modules["js/storage.js"] = function(exports, require) {
+class MemoryStorage {
+  constructor() {
+    this.values = new Map();
+  }
+
+  async loadLocal() {
+    const value = this.values.get("local");
+    return value ? structuredClone(value) : null;
+  }
+
+  async saveLocal(envelope) {
+    this.values.set("local", structuredClone(envelope));
+  }
+
+  async clearLocal() {
+    this.values.delete("local");
+  }
+}
+
+class IndexedDBStorage {
+  constructor(databaseName = "i-e") {
+    this.databaseName = databaseName;
+    this.databasePromise = null;
+  }
+
+  async database() {
+    if (!this.databasePromise) {
+      this.databasePromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open(this.databaseName, 1);
+        request.addEventListener("upgradeneeded", () => {
+          if (!request.result.objectStoreNames.contains("vaults")) {
+            request.result.createObjectStore("vaults");
+          }
+        });
+        request.addEventListener("success", () => resolve(request.result));
+        request.addEventListener("error", () => reject(request.error));
+        request.addEventListener("blocked", () => reject(new Error("Base IndexedDB bloquée par un autre onglet.")));
+      });
+    }
+    return this.databasePromise;
+  }
+
+  async request(mode, operation) {
+    const database = await this.database();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction("vaults", mode);
+      const store = transaction.objectStore("vaults");
+      const request = operation(store);
+      request.addEventListener("success", () => resolve(request.result));
+      request.addEventListener("error", () => reject(request.error));
+      transaction.addEventListener("abort", () => reject(transaction.error));
+    });
+  }
+
+  async loadLocal() {
+    return (await this.request("readonly", store => store.get("local"))) || null;
+  }
+
+  async saveLocal(envelope) {
+    await this.request("readwrite", store => store.put(structuredClone(envelope), "local"));
+  }
+
+  async clearLocal() {
+    await this.request("readwrite", store => store.delete("local"));
+  }
+}
+
+function createStorage() {
+  return typeof indexedDB === "undefined" ? new MemoryStorage() : new IndexedDBStorage();
+}
+
+exports.MemoryStorage = MemoryStorage;
+exports.IndexedDBStorage = IndexedDBStorage;
+exports.createStorage = createStorage;
+};
+__modules["js/crypto.js"] = function(exports, require) {
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const AAD = encoder.encode("i-e-v1");
+
+function toBase64(value) {
+  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+function toBase64Url(value) {
+  return toBase64(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  return fromBase64(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+}
+
+function randomBytes(length) {
+  return globalThis.crypto.getRandomValues(new Uint8Array(length));
+}
+
+async function deriveWrappingKey(passphrase, salt, iterations) {
+  if (typeof passphrase !== "string" || passphrase.length < 12) {
+    throw new Error("La phrase secrète doit contenir au moins 12 caractères.");
+  }
+  const material = await globalThis.crypto.subtle.importKey(
+    "raw",
+    encoder.encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return globalThis.crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    material,
+    { name: "AES-KW", length: 256 },
+    false,
+    ["wrapKey", "unwrapKey"]
+  );
+}
+
+async function importRecoveryKey(recoveryKey, usages) {
+  const bytes = fromBase64Url(recoveryKey.trim());
+  if (bytes.length !== 32) {
+    throw new Error("La clé de récupération est invalide.");
+  }
+  return globalThis.crypto.subtle.importKey(
+    "raw",
+    bytes,
+    { name: "AES-KW" },
+    false,
+    usages
+  );
+}
+
+async function wrapVaultKey(vaultKey, wrappingKey) {
+  return toBase64(await globalThis.crypto.subtle.wrapKey(
+    "raw",
+    vaultKey,
+    wrappingKey,
+    { name: "AES-KW" }
+  ));
+}
+
+async function unwrapVaultKey(wrappedKey, wrappingKey) {
+  return globalThis.crypto.subtle.unwrapKey(
+    "raw",
+    fromBase64(wrappedKey),
+    wrappingKey,
+    { name: "AES-KW" },
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function createEncryptionSession(passphrase, iterations = 600000) {
+  const salt = randomBytes(16);
+  const vaultKey = await globalThis.crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"]
+  );
+  const passphraseKey = await deriveWrappingKey(passphrase, salt, iterations);
+  const recoveryBytes = randomBytes(32);
+  const recoveryKey = await importRecoveryKey(toBase64Url(recoveryBytes), ["wrapKey"]);
+  const keyWraps = [
+    {
+      type: "passphrase",
+      algorithm: "AES-KW",
+      kdf: "PBKDF2-SHA256",
+      iterations,
+      salt: toBase64(salt),
+      wrappedKey: await wrapVaultKey(vaultKey, passphraseKey)
+    },
+    {
+      type: "recovery",
+      algorithm: "AES-KW",
+      wrappedKey: await wrapVaultKey(vaultKey, recoveryKey)
+    }
+  ];
+  return {
+    session: { key: vaultKey, keyWraps },
+    recoveryKey: toBase64Url(recoveryBytes)
+  };
+}
+
+async function encryptWithSession(vault, session) {
+  const iv = randomBytes(12);
+  const data = await globalThis.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: AAD, tagLength: 128 },
+    session.key,
+    encoder.encode(JSON.stringify(vault))
+  );
+  return {
+    format: "i-e-encrypted-v1",
+    cipher: "AES-GCM-256",
+    iv: toBase64(iv),
+    data: toBase64(data),
+    keyWraps: structuredClone(session.keyWraps)
+  };
+}
+
+function validateEnvelope(envelope) {
+  if (envelope?.format !== "i-e-encrypted-v1" || envelope.cipher !== "AES-GCM-256") {
+    throw new Error("Format de sauvegarde chiffrée invalide.");
+  }
+  if (!Array.isArray(envelope.keyWraps) || !envelope.data || !envelope.iv) {
+    throw new Error("Sauvegarde chiffrée incomplète.");
+  }
+}
+
+async function decryptData(envelope, key) {
+  const plaintext = await globalThis.crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: fromBase64(envelope.iv),
+      additionalData: AAD,
+      tagLength: 128
+    },
+    key,
+    fromBase64(envelope.data)
+  );
+  return JSON.parse(decoder.decode(plaintext));
+}
+
+async function decryptEnvelope(envelope, credential) {
+  validateEnvelope(envelope);
+  try {
+    let keyWrap;
+    let wrappingKey;
+    if (credential.passphrase !== undefined) {
+      keyWrap = envelope.keyWraps.find(candidate => candidate.type === "passphrase");
+      if (!keyWrap || keyWrap.kdf !== "PBKDF2-SHA256") {
+        throw new Error("Accès par phrase secrète indisponible.");
+      }
+      const iterations = Number(keyWrap.iterations);
+      if (!Number.isInteger(iterations) || iterations < 1000 || iterations > 2000000) {
+        throw new Error("Paramètres de dérivation invalides.");
+      }
+      wrappingKey = await deriveWrappingKey(
+        credential.passphrase,
+        fromBase64(keyWrap.salt),
+        iterations
+      );
+    } else {
+      keyWrap = envelope.keyWraps.find(candidate => candidate.type === "recovery");
+      if (!keyWrap) {
+        throw new Error("Clé de récupération absente de cette sauvegarde.");
+      }
+      wrappingKey = await importRecoveryKey(credential.recoveryKey, ["unwrapKey"]);
+    }
+    const key = await unwrapVaultKey(keyWrap.wrappedKey, wrappingKey);
+    const data = await decryptData(envelope, key);
+    return { data, session: { key, keyWraps: structuredClone(envelope.keyWraps) } };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("caractères")) {
+      throw error;
+    }
+    throw new Error("Phrase secrète ou clé de récupération incorrecte, ou sauvegarde endommagée.");
+  }
+}
+
+async function decryptWithSession(envelope, session) {
+  validateEnvelope(envelope);
+  try {
+    return await decryptData(envelope, session.key);
+  } catch {
+    throw new Error("Cette version OneDrive utilise une autre clé de chiffrement.");
+  }
+}
+
+exports.toBase64 = toBase64;
+exports.fromBase64 = fromBase64;
+exports.toBase64Url = toBase64Url;
+exports.fromBase64Url = fromBase64Url;
+exports.randomBytes = randomBytes;
+exports.createEncryptionSession = createEncryptionSession;
+exports.encryptWithSession = encryptWithSession;
+exports.decryptEnvelope = decryptEnvelope;
+exports.decryptWithSession = decryptWithSession;
+};
+__modules["js/microsoft.js"] = function(exports, require) {
+const { randomBytes, toBase64Url } = require("js/crypto.js");
+
+const STATE_KEY = "i-e-oauth-pkce";
+
+class AuthenticationError extends Error {}
+
+async function createPkcePair() {
+  const verifier = toBase64Url(randomBytes(64));
+  const challenge = toBase64Url(await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier)
+  ));
+  return { verifier, challenge, state: toBase64Url(randomBytes(24)) };
+}
+
+function buildAuthorizationUrl(config, pkce, redirectUri) {
+  const url = new URL(`${config.authority}/authorize`);
+  url.search = new URLSearchParams({
+    client_id: config.microsoftClientId,
+    response_type: "code",
+    redirect_uri: redirectUri,
+    response_mode: "query",
+    scope: config.scope,
+    state: pkce.state,
+    code_challenge: pkce.challenge,
+    code_challenge_method: "S256"
+  }).toString();
+  return url.toString();
+}
+
+class MicrosoftAuth {
+  constructor(config, options = {}) {
+    this.config = config;
+    this.fetchImpl = options.fetchImpl || globalThis.fetch;
+    this.storage = options.storage || globalThis.sessionStorage;
+    this.redirectUri = options.redirectUri || (globalThis.location
+      ? `${globalThis.location.origin}${globalThis.location.pathname}`
+      : "");
+    this.accessToken = null;
+    this.expiresAt = 0;
+  }
+
+  async beginSignIn() {
+    const pkce = await createPkcePair();
+    this.storage.setItem(STATE_KEY, JSON.stringify(pkce));
+    return buildAuthorizationUrl(this.config, pkce, this.redirectUri);
+  }
+
+  async handleCallback(callbackUrl) {
+    const url = new URL(callbackUrl);
+    const stored = this.storage.getItem(STATE_KEY);
+    this.storage.removeItem(STATE_KEY);
+    if (!stored) {
+      throw new AuthenticationError("La session de connexion a expiré. Rechargez la page et réessayez.");
+    }
+    const pkce = JSON.parse(stored);
+    const error = url.searchParams.get("error");
+    if (error) {
+      throw new AuthenticationError(url.searchParams.get("error_description") || error);
+    }
+    if (url.searchParams.get("state") !== pkce.state) {
+      throw new AuthenticationError("État OAuth invalide. La connexion a été interrompue.");
+    }
+    const code = url.searchParams.get("code");
+    if (!code) {
+      throw new AuthenticationError("Code d’autorisation manquant.");
+    }
+    const response = await this.fetchImpl(`${this.config.authority}/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: this.config.microsoftClientId,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: this.redirectUri,
+        code_verifier: pkce.verifier,
+        scope: this.config.scope
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new AuthenticationError(result.error_description || result.error || "Échec de l’authentification Microsoft.");
+    }
+    const expiresIn = Number(result.expires_in);
+    if (!result.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+      throw new AuthenticationError("Réponse Microsoft incomplète ou expirée.");
+    }
+    this.accessToken = result.access_token;
+    this.expiresAt = Date.now() + Math.max(0, expiresIn - 60) * 1000;
+    return this.getAccessToken();
+  }
+
+  getAccessToken() {
+    if (!this.accessToken || Date.now() >= this.expiresAt) {
+      throw new AuthenticationError("Session Microsoft expirée. Reconnectez-vous.");
+    }
+    return this.accessToken;
+  }
+
+  signOut() {
+    this.accessToken = null;
+    this.expiresAt = 0;
+    this.storage.removeItem(STATE_KEY);
+  }
+}
+
+exports.AuthenticationError = AuthenticationError;
+exports.createPkcePair = createPkcePair;
+exports.buildAuthorizationUrl = buildAuthorizationUrl;
+exports.MicrosoftAuth = MicrosoftAuth;
+};
+__modules["js/onedrive.js"] = function(exports, require) {
+class SyncConflictError extends Error {
+  constructor(currentETag) {
+    super("La version OneDrive a été modifiée depuis votre dernière synchronisation.");
+    this.name = "SyncConflictError";
+    this.currentETag = currentETag;
+  }
+}
+
+class OneDriveError extends Error {}
+
+class OneDriveClient {
+  constructor(config, options = {}) {
+    this.config = config;
+    this.fetchImpl = options.fetchImpl || globalThis.fetch;
+    this.accessToken = options.accessToken || null;
+    this.fileName = config.storageFileName;
+  }
+
+  setAccessToken(accessToken) {
+    this.accessToken = accessToken;
+  }
+
+  async request(path, options = {}) {
+    if (!this.accessToken) {
+      throw new OneDriveError("Jeton Microsoft absent.");
+    }
+    const headers = {
+      Authorization: `Bearer ${this.accessToken}`,
+      Accept: "application/json",
+      ...options.headers
+    };
+    let body = options.body;
+    if (body && typeof body !== "string") {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(body);
+    }
+    const response = await this.fetchImpl(`${this.config.graphBaseUrl}${path}`, {
+      ...options,
+      headers,
+      body
+    });
+    const text = await response.text();
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+    if (!response.ok) {
+      throw new OneDriveError(data?.error?.message || `Microsoft Graph a répondu ${response.status}.`);
+    }
+    return { data, response };
+  }
+
+  async initialize() {
+    await this.request("/me/drive/special/approot");
+  }
+
+  async listChildren(path = "/me/drive/special/approot/children") {
+    const { data } = await this.request(path);
+    return data.value || [];
+  }
+
+  async findFile(name, path = "/me/drive/special/approot/children") {
+    const children = await this.listChildren(path);
+    return children.find(item => item.name === name) || null;
+  }
+
+  async download(item) {
+    const { data } = await this.request(`/me/drive/items/${encodeURIComponent(item.id)}/content`);
+    return typeof data === "string" ? JSON.parse(data) : data;
+  }
+
+  async uploadContent(path, content) {
+    const { data } = await this.request(path, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: typeof content === "string" ? content : JSON.stringify(content)
+    });
+    return data;
+  }
+
+  async upload(name, content, itemId = null) {
+    const path = itemId
+      ? `/me/drive/items/${encodeURIComponent(itemId)}/content`
+      : `/me/drive/special/approot/children/${encodeURIComponent(name)}/content`;
+    return this.uploadContent(path, content);
+  }
+
+  async pull() {
+    await this.initialize();
+    const item = await this.findFile(this.fileName);
+    if (!item) {
+      return { envelope: null, item: null, eTag: null };
+    }
+    const envelope = await this.download(item);
+    return { envelope, item, eTag: item.eTag || null };
+  }
+
+  async ensureVersionsFolder() {
+    const existing = await this.findFile("versions");
+    if (existing?.folder) {
+      return existing;
+    }
+    try {
+      const { data } = await this.request("/me/drive/special/approot/children", {
+        method: "POST",
+        body: {
+          name: "versions",
+          folder: {},
+          "@microsoft.graph.conflictBehavior": "fail"
+        }
+      });
+      return data;
+    } catch (error) {
+      const existingAfterConflict = await this.findFile("versions");
+      if (existingAfterConflict?.folder) {
+        return existingAfterConflict;
+      }
+      throw error;
+    }
+  }
+
+  async push(envelope, expectedETag) {
+    await this.initialize();
+    const current = await this.findFile(this.fileName);
+    if (current && current.eTag !== (expectedETag || null)) {
+      throw new SyncConflictError(current.eTag);
+    }
+    if (current) {
+      const previous = await this.download(current);
+      const folder = await this.ensureVersionsFolder();
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      await this.uploadContent(
+        `/me/drive/items/${encodeURIComponent(folder.id)}/children/${encodeURIComponent(`${timestamp}-${this.fileName}`)}/content`,
+        previous
+      );
+    }
+    const item = await this.upload(
+      this.fileName,
+      envelope,
+      current?.id || null
+    );
+    return { item, eTag: item.eTag || null };
+  }
+}
+
+exports.SyncConflictError = SyncConflictError;
+exports.OneDriveError = OneDriveError;
+exports.OneDriveClient = OneDriveClient;
+};
+__modules["js/model.js"] = function(exports, require) {
+const { uniqueId } = require("js/utils.js");
+
+const VAULT_VERSION = 1;
+
+function text(value, fallback = "") {
+  return typeof value === "string" ? value.slice(0, 1000) : fallback;
+}
+
+function number(value, fallback = 0, minimum = null) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return minimum === null ? parsed : Math.max(minimum, parsed);
+}
+
+function identifier(value, prefix, used) {
+  let id = text(value) || uniqueId(prefix);
+  while (used.has(id)) {
+    id = uniqueId(prefix);
+  }
+  used.add(id);
+  return id;
+}
+
+function normalizeTransaction(transaction, used) {
+  return {
+    id: identifier(transaction?.id, "tx", used),
+    date: text(transaction?.date, new Date().toISOString().slice(0, 10)),
+    type: transaction?.type === "withdrawal" ? "withdrawal" : "deposit",
+    amount: number(transaction?.amount, 0, 0),
+    note: text(transaction?.note)
+  };
+}
+
+function normalizeSavings(account, used, transactionUsed) {
+  return {
+    id: identifier(account?.id, "savings", used),
+    name: text(account?.name, "Compte épargne"),
+    balance: number(account?.balance),
+    goalAmount: number(account?.goalAmount, 0, 0),
+    goalDate: text(account?.goalDate),
+    transactions: Array.isArray(account?.transactions)
+      ? account.transactions.map(transaction => normalizeTransaction(transaction, transactionUsed))
+      : []
+  };
+}
+
+function normalizeInvestment(investment, used) {
+  return {
+    id: identifier(investment?.id, "investment", used),
+    name: text(investment?.name, "Investissement"),
+    type: text(investment?.type, "other"),
+    quantity: number(investment?.quantity, 0, 0),
+    purchasePrice: number(investment?.purchasePrice, 0, 0),
+    currentPrice: number(investment?.currentPrice, 0, 0),
+    currency: text(investment?.currency, "EUR").toUpperCase().slice(0, 3) || "EUR",
+    updatedAt: text(investment?.updatedAt, new Date().toISOString())
+  };
+}
+
+function normalizeProperty(property, used) {
+  return {
+    id: identifier(property?.id, "property", used),
+    name: text(property?.name, "Bien immobilier"),
+    usage: property?.usage === "rental" ? "rental" : "primary",
+    address: text(property?.address),
+    purchasePrice: number(property?.purchasePrice, 0, 0),
+    purchaseExpenses: number(property?.purchaseExpenses, 0, 0),
+    currentValue: number(property?.currentValue, 0, 0),
+    loanAmount: number(property?.loanAmount, 0, 0),
+    loanOutstanding: number(property?.loanOutstanding, 0, 0),
+    monthlyLoanPayment: number(property?.monthlyLoanPayment, 0, 0),
+    monthlyRent: number(property?.monthlyRent, 0, 0),
+    monthlyCharges: number(property?.monthlyCharges, 0, 0),
+    vacancyRate: Math.min(1, number(property?.vacancyRate, 0, 0))
+  };
+}
+
+function normalizeSnapshot(snapshot) {
+  return {
+    date: text(snapshot?.date, new Date().toISOString().slice(0, 10)).slice(0, 10),
+    netWorth: number(snapshot?.netWorth),
+    savings: number(snapshot?.savings),
+    investments: number(snapshot?.investments),
+    realEstate: number(snapshot?.realEstate),
+    debt: number(snapshot?.debt)
+  };
+}
+
+function normalizeVault(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Format de sauvegarde invalide.");
+  }
+  if (Number(input.version) > VAULT_VERSION) {
+    throw new Error("Cette sauvegarde provient d’une version plus récente de l’application.");
+  }
+  const savingsIds = new Set();
+  const investmentIds = new Set();
+  const propertyIds = new Set();
+  const transactionIds = new Set();
+  const vault = {
+    format: "i-e-vault",
+    version: VAULT_VERSION,
+    revision: number(input.revision, 0, 0),
+    updatedAt: text(input.updatedAt, new Date().toISOString()),
+    baseCurrency: text(input.baseCurrency, "EUR").toUpperCase().slice(0, 3) || "EUR",
+    savings: Array.isArray(input.savings)
+      ? input.savings.map(account => normalizeSavings(account, savingsIds, transactionIds))
+      : [],
+    investments: Array.isArray(input.investments)
+      ? input.investments.map(investment => normalizeInvestment(investment, investmentIds))
+      : [],
+    properties: Array.isArray(input.properties)
+      ? input.properties.map(property => normalizeProperty(property, propertyIds))
+      : [],
+    snapshots: Array.isArray(input.snapshots) ? input.snapshots.map(normalizeSnapshot) : []
+  };
+  if (!/^[A-Z]{3}$/.test(vault.baseCurrency)) {
+    throw new Error("Devise de base invalide.");
+  }
+  if (vault.investments.some(investment => investment.currency !== vault.baseCurrency)) {
+    throw new Error("La V1 utilise une devise unique par coffre et ne convertit pas les devises.");
+  }
+  return vault;
+}
+
+function createVault() {
+  return normalizeVault({});
+}
+
+function touchVault(vault) {
+  vault.revision = number(vault.revision, 0, 0) + 1;
+  vault.updatedAt = new Date().toISOString();
+  return vault;
+}
+
+function normalizeItem(collection, item) {
+  const used = new Set();
+  if (collection === "savings") {
+    return normalizeSavings(item, used, new Set());
+  }
+  if (collection === "investments") {
+    return normalizeInvestment(item, used);
+  }
+  if (collection === "properties") {
+    return normalizeProperty(item, used);
+  }
+  throw new Error("Collection inconnue.");
+}
+
+function upsertVaultItem(vault, collection, item) {
+  if (!Array.isArray(vault[collection])) {
+    throw new Error("Collection inconnue.");
+  }
+  const next = structuredClone(vault);
+  const normalized = normalizeItem(collection, { ...item, id: item.id || uniqueId(collection) });
+  if (collection === "investments" && normalized.currency !== next.baseCurrency) {
+    throw new Error(`La devise ${normalized.currency} ne correspond pas à la devise du coffre ${next.baseCurrency}.`);
+  }
+  const index = next[collection].findIndex(candidate => candidate.id === normalized.id);
+  if (index === -1) {
+    next[collection].push(normalized);
+  } else {
+    next[collection][index] = normalized;
+  }
+  return touchVault(next);
+}
+
+function removeVaultItem(vault, collection, id) {
+  if (!Array.isArray(vault[collection])) {
+    throw new Error("Collection inconnue.");
+  }
+  const next = structuredClone(vault);
+  next[collection] = next[collection].filter(item => item.id !== id);
+  return touchVault(next);
+}
+
+function addSavingsTransaction(vault, accountId, transaction) {
+  const amount = number(transaction.amount, 0, 0);
+  if (amount <= 0) {
+    throw new Error("Le montant doit être supérieur à zéro.");
+  }
+  const next = structuredClone(vault);
+  const account = next.savings.find(candidate => candidate.id === accountId);
+  if (!account) {
+    throw new Error("Compte d’épargne introuvable.");
+  }
+  const type = transaction.type === "withdrawal" ? "withdrawal" : "deposit";
+  if (type === "withdrawal" && amount > account.balance) {
+    throw new Error("Le retrait dépasse le solde disponible.");
+  }
+  account.balance += type === "withdrawal" ? -amount : amount;
+  account.transactions.push({
+    id: uniqueId("tx"),
+    date: text(transaction.date, new Date().toISOString().slice(0, 10)),
+    type,
+    amount,
+    note: text(transaction.note)
+  });
+  return touchVault(next);
+}
+
+function calculateInvestment(investment) {
+  const invested = investment.quantity * investment.purchasePrice;
+  const currentValue = investment.quantity * investment.currentPrice;
+  const gain = currentValue - invested;
+  return {
+    invested,
+    currentValue,
+    gain,
+    gainPercent: invested > 0 ? gain / invested * 100 : null
+  };
+}
+
+function calculateProperty(property) {
+  const totalPurchaseCost = property.purchasePrice + property.purchaseExpenses;
+  const equity = property.currentValue - property.loanOutstanding;
+  const cashInvested = Math.max(0, totalPurchaseCost - property.loanAmount);
+  const monthlyRentNet = property.monthlyRent * (1 - property.vacancyRate);
+  const monthlyCashFlow = property.usage === "rental"
+    ? monthlyRentNet - property.monthlyCharges - property.monthlyLoanPayment
+    : -property.monthlyCharges - property.monthlyLoanPayment;
+  const annualCashFlow = monthlyCashFlow * 12;
+  return {
+    totalPurchaseCost,
+    equity,
+    cashInvested,
+    monthlyRentNet,
+    monthlyCashFlow,
+    annualCashFlow,
+    rentalYield: property.usage === "rental" && totalPurchaseCost > 0
+      ? annualCashFlow / totalPurchaseCost * 100
+      : null,
+    cashOnCash: property.usage === "rental" && cashInvested > 0
+      ? annualCashFlow / cashInvested * 100
+      : null
+  };
+}
+
+function calculateTotals(vault) {
+  if (vault.investments.some(investment => investment.currency !== vault.baseCurrency)) {
+    throw new Error("Impossible d’additionner des devises différentes sans taux de conversion.");
+  }
+  const savings = vault.savings.reduce((sum, account) => sum + account.balance, 0);
+  const investments = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).currentValue, 0);
+  const investedCapital = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).invested, 0);
+  const primaryResidence = vault.properties
+    .filter(property => property.usage === "primary")
+    .reduce((sum, property) => sum + property.currentValue, 0);
+  const rental = vault.properties
+    .filter(property => property.usage === "rental")
+    .reduce((sum, property) => sum + property.currentValue, 0);
+  const debt = vault.properties.reduce((sum, property) => sum + property.loanOutstanding, 0);
+  const realEstate = primaryResidence + rental;
+  return {
+    savings,
+    investments,
+    investedCapital,
+    investmentGain: investments - investedCapital,
+    primaryResidence,
+    rental,
+    realEstate,
+    debt,
+    totalAssets: savings + investments + realEstate,
+    netWorth: savings + investments + realEstate - debt
+  };
+}
+
+function getAllocation(vault) {
+  const totals = calculateTotals(vault);
+  return [
+    { label: "Épargne", value: totals.savings, color: "#2563eb" },
+    { label: "Investissements", value: totals.investments, color: "#7c3aed" },
+    { label: "Résidence principale", value: totals.primaryResidence, color: "#059669" },
+    { label: "Immobilier locatif", value: totals.rental, color: "#d97706" }
+  ];
+}
+
+function recordSnapshot(vault, date = new Date()) {
+  const next = structuredClone(vault);
+  const totals = calculateTotals(next);
+  const day = date.toISOString().slice(0, 10);
+  const snapshot = {
+    date: day,
+    netWorth: totals.netWorth,
+    savings: totals.savings,
+    investments: totals.investments,
+    realEstate: totals.realEstate,
+    debt: totals.debt
+  };
+  const index = next.snapshots.findIndex(candidate => candidate.date === day);
+  if (index === -1) {
+    next.snapshots.push(snapshot);
+  } else {
+    next.snapshots[index] = snapshot;
+  }
+  next.snapshots.sort((left, right) => left.date.localeCompare(right.date));
+  return touchVault(next);
+}
+
+exports.VAULT_VERSION = VAULT_VERSION;
+exports.normalizeVault = normalizeVault;
+exports.createVault = createVault;
+exports.touchVault = touchVault;
+exports.upsertVaultItem = upsertVaultItem;
+exports.removeVaultItem = removeVaultItem;
+exports.addSavingsTransaction = addSavingsTransaction;
+exports.calculateInvestment = calculateInvestment;
+exports.calculateProperty = calculateProperty;
+exports.calculateTotals = calculateTotals;
+exports.getAllocation = getAllocation;
+exports.recordSnapshot = recordSnapshot;
+};
+__modules["js/utils.js"] = function(exports, require) {
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+function uniqueId(prefix) {
+  return `${prefix}-${globalThis.crypto.randomUUID()}`;
+}
+
+function formatCurrency(value, currency = "EUR") {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: /^[A-Za-z]{3}$/.test(currency) ? currency : "EUR"
+  }).format(Number(value) || 0);
+}
+
+function formatNumber(value, maximumFractionDigits = 2) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits }).format(Number(value) || 0);
+}
+
+function formatPercent(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return "—";
+  }
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(value))} %`;
+}
+
+function downloadText(filename, content, type = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(String(reader.result)));
+    reader.addEventListener("error", () => reject(reader.error));
+    reader.readAsText(file);
+  });
+}
+
+function localDateTimeLabel(date = new Date()) {
+  const normalized = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(normalized.getTime())) {
+    return "date inconnue";
+  }
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  }).format(normalized);
+}
+
+exports.escapeHtml = escapeHtml;
+exports.uniqueId = uniqueId;
+exports.formatCurrency = formatCurrency;
+exports.formatNumber = formatNumber;
+exports.formatPercent = formatPercent;
+exports.downloadText = downloadText;
+exports.readFileText = readFileText;
+exports.localDateTimeLabel = localDateTimeLabel;
+};
+__modules["js/csv.js"] = function(exports, require) {
+const { upsertVaultItem } = require("js/model.js");
+
+const CSV_SCHEMAS = {
+  savings: {
+    columns: ["name", "balance", "goal_amount", "goal_date"],
+    example: { name: "Livret A", balance: "5000", goal_amount: "10000", goal_date: "2030-01-01" },
+    rows: vault => vault.savings.map(account => ({
+      name: account.name,
+      balance: account.balance,
+      goal_amount: account.goalAmount,
+      goal_date: account.goalDate
+    })),
+    create: row => ({
+      name: requiredText(row.name, "name"),
+      balance: requiredNumber(row.balance, "balance"),
+      goalAmount: optionalNumber(row.goal_amount),
+      goalDate: row.goal_date || ""
+    })
+  },
+  investments: {
+    columns: ["name", "type", "quantity", "purchase_price", "current_price", "currency"],
+    example: { name: "ETF Monde", type: "etf", quantity: "10", purchase_price: "100", current_price: "120", currency: "EUR" },
+    rows: vault => vault.investments.map(investment => ({
+      name: investment.name,
+      type: investment.type,
+      quantity: investment.quantity,
+      purchase_price: investment.purchasePrice,
+      current_price: investment.currentPrice,
+      currency: investment.currency
+    })),
+    create: row => ({
+      name: requiredText(row.name, "name"),
+      type: requiredText(row.type, "type"),
+      quantity: requiredNumber(row.quantity, "quantity"),
+      purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
+      currentPrice: requiredNumber(row.current_price, "current_price"),
+      currency: (row.currency || "EUR").toUpperCase()
+    })
+  },
+  properties: {
+    columns: [
+      "name",
+      "usage",
+      "address",
+      "purchase_price",
+      "purchase_expenses",
+      "current_value",
+      "loan_amount",
+      "loan_outstanding",
+      "monthly_loan_payment",
+      "monthly_rent",
+      "monthly_charges",
+      "vacancy_rate"
+    ],
+    example: {
+      name: "Appartement",
+      usage: "rental",
+      address: "1 rue Exemple",
+      purchase_price: "200000",
+      purchase_expenses: "10000",
+      current_value: "230000",
+      loan_amount: "150000",
+      loan_outstanding: "120000",
+      monthly_loan_payment: "700",
+      monthly_rent: "900",
+      monthly_charges: "100",
+      vacancy_rate: "0.05"
+    },
+    rows: vault => vault.properties.map(property => ({
+      name: property.name,
+      usage: property.usage,
+      address: property.address,
+      purchase_price: property.purchasePrice,
+      purchase_expenses: property.purchaseExpenses,
+      current_value: property.currentValue,
+      loan_amount: property.loanAmount,
+      loan_outstanding: property.loanOutstanding,
+      monthly_loan_payment: property.monthlyLoanPayment,
+      monthly_rent: property.monthlyRent,
+      monthly_charges: property.monthlyCharges,
+      vacancy_rate: property.vacancyRate
+    })),
+    create: row => {
+      if (!['primary', 'rental'].includes(row.usage)) {
+        throw new Error("usage doit valoir primary ou rental");
+      }
+      return {
+        name: requiredText(row.name, "name"),
+        usage: row.usage,
+        address: row.address || "",
+        purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
+        purchaseExpenses: optionalNumber(row.purchase_expenses),
+        currentValue: requiredNumber(row.current_value, "current_value"),
+        loanAmount: optionalNumber(row.loan_amount),
+        loanOutstanding: optionalNumber(row.loan_outstanding),
+        monthlyLoanPayment: optionalNumber(row.monthly_loan_payment),
+        monthlyRent: optionalNumber(row.monthly_rent),
+        monthlyCharges: optionalNumber(row.monthly_charges),
+        vacancyRate: optionalNumber(row.vacancy_rate)
+      };
+    }
+  }
+};
+
+function requiredText(value, field) {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) {
+    throw new Error(`${field} est obligatoire`);
+  }
+  return normalized;
+}
+
+function requiredNumber(value, field) {
+  if (String(value ?? "").trim() === "" || !Number.isFinite(Number(value))) {
+    throw new Error(`${field} doit être un nombre`);
+  }
+  return Number(value);
+}
+
+function optionalNumber(value) {
+  return String(value ?? "").trim() === "" ? 0 : requiredNumber(value, "champ numérique");
+}
+
+function parseCsv(input) {
+  if (input.charCodeAt(0) === 0xFEFF) {
+    input = input.slice(1);
+  }
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < input.length; index += 1) {
+    const character = input[index];
+    if (quoted) {
+      if (character === '"' && input[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field === "") {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(field);
+      field = "";
+    } else if (character === "\n" || character === "\r") {
+      if (character === "\r" && input[index + 1] === "\n") {
+        index += 1;
+      }
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += character;
+    }
+  }
+  if (quoted) {
+    throw new Error("Guillemet CSV non fermé.");
+  }
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  const nonEmpty = rows.filter(candidate => candidate.some(cell => cell.trim() !== ""));
+  if (!nonEmpty.length) {
+    return [];
+  }
+  const headers = nonEmpty[0].map(header => header.trim());
+  if (headers.some(header => !header) || new Set(headers).size !== headers.length) {
+    throw new Error("En-têtes CSV invalides ou dupliqués.");
+  }
+  return nonEmpty.slice(1).map(candidate => Object.fromEntries(
+    headers.map((header, index) => [header, candidate[index] ?? ""])
+  ));
+}
+
+function csvCell(value) {
+  const normalized = String(value ?? "");
+  return /[",\r\n]/.test(normalized) ? `"${normalized.replace(/"/g, '""')}"` : normalized;
+}
+
+function toCsv(columns, rows) {
+  return `\uFEFF${[
+    columns.map(csvCell).join(","),
+    ...rows.map(row => columns.map(column => csvCell(row[column])).join(","))
+  ].join("\r\n")}\r\n`;
+}
+
+function exportCsv(vault, type) {
+  const schema = CSV_SCHEMAS[type];
+  if (!schema) {
+    throw new Error("Type CSV inconnu.");
+  }
+  return toCsv(schema.columns, schema.rows(vault));
+}
+
+function csvTemplate(type) {
+  const schema = CSV_SCHEMAS[type];
+  if (!schema) {
+    throw new Error("Type CSV inconnu.");
+  }
+  return toCsv(schema.columns, [schema.example]);
+}
+
+function importCsv(vault, type, input) {
+  const schema = CSV_SCHEMAS[type];
+  if (!schema) {
+    throw new Error("Type CSV inconnu.");
+  }
+  const rows = parseCsv(input);
+  const missing = schema.columns.filter(column => !rows.length || !(column in rows[0]));
+  if (missing.length) {
+    throw new Error(`Colonnes manquantes : ${missing.join(", ")}`);
+  }
+  let next = structuredClone(vault);
+  const errors = [];
+  let imported = 0;
+  rows.forEach((row, index) => {
+    try {
+      const candidate = type === "investments"
+        ? { ...row, currency: (row.currency || vault.baseCurrency).toUpperCase() }
+        : row;
+      next = upsertVaultItem(next, type, schema.create(candidate));
+      imported += 1;
+    } catch (error) {
+      errors.push(`Ligne ${index + 2} : ${error.message}`);
+    }
+  });
+  return { vault: next, imported, errors };
+}
+
+exports.CSV_SCHEMAS = CSV_SCHEMAS;
+exports.parseCsv = parseCsv;
+exports.toCsv = toCsv;
+exports.exportCsv = exportCsv;
+exports.csvTemplate = csvTemplate;
+exports.importCsv = importCsv;
+};
+__modules["js/views.js"] = function(exports, require) {
+const {
+  calculateInvestment,
+  calculateProperty,
+  calculateTotals,
+  getAllocation
+} = require("js/model.js");
+const { escapeHtml, formatCurrency, formatNumber, formatPercent, localDateTimeLabel } = require("js/utils.js");
+
+const VIEW_LABELS = {
+  dashboard: "Tableau de bord",
+  savings: "Épargne",
+  investments: "Investissements",
+  properties: "Immobilier",
+  data: "Données & synchronisation"
+};
+
+function input(name, label, value = "", options = {}) {
+  const attributes = [
+    `name="${name}"`,
+    `type="${options.type || "text"}"`,
+    `value="${escapeHtml(value)}"`,
+    options.required ? "required" : "",
+    options.min !== undefined ? `min="${options.min}"` : "",
+    options.step !== undefined ? `step="${options.step}"` : "",
+    options.autocomplete ? `autocomplete="${options.autocomplete}"` : ""
+  ].filter(Boolean).join(" ");
+  return `<label class="field"><span>${escapeHtml(label)}</span><input ${attributes}></label>`;
+}
+
+function select(name, label, value, options) {
+  return `<label class="field"><span>${escapeHtml(label)}</span><select name="${name}">${options.map(option => {
+    const optionValue = Array.isArray(option) ? option[0] : option;
+    const optionLabel = Array.isArray(option) ? option[1] : option;
+    return `<option value="${escapeHtml(optionValue)}" ${optionValue === value ? "selected" : ""}>${escapeHtml(optionLabel)}</option>`;
+  }).join("")}</select></label>`;
+}
+
+function toolbar(type) {
+  return `<div class="toolbar">
+    <button class="primary" data-action="add" data-type="${type}">Ajouter</button>
+    <button data-action="import-csv" data-type="${type}">Importer CSV</button>
+    <button data-action="export-csv" data-type="${type}">Exporter CSV</button>
+    <button data-action="csv-template" data-type="${type}">Modèle CSV</button>
+  </div>`;
+}
+
+function empty(message) {
+  return `<p class="empty">${escapeHtml(message)}</p>`;
+}
+
+function actions(type, id, extra = "") {
+  return `<div class="row-actions">
+    ${extra}
+    <button data-action="edit" data-type="${type}" data-id="${escapeHtml(id)}">Modifier</button>
+    <button class="danger-link" data-action="delete" data-type="${type}" data-id="${escapeHtml(id)}">Supprimer</button>
+  </div>`;
+}
+
+function renderWelcome({ microsoftConfigured, autonomous = false, persistLocal, error = "", message = "" }) {
+  return `<main class="welcome" id="main-content">
+    <section class="hero">
+      <p class="eyebrow">I-E · Suivi patrimonial</p>
+      <h1>Votre patrimoine, chiffré et ${autonomous ? "portable" : "synchronisé"}.</h1>
+      <p class="lead">Suivez votre épargne, vos investissements, votre résidence principale et vos biens locatifs depuis un navigateur, sans installation.</p>
+      <div class="welcome-actions">
+        <button class="primary large" data-action="open-local">Ouvrir le mode local</button>
+        ${autonomous ? "" : `<button class="large" data-action="login-onedrive" ${microsoftConfigured ? "" : "disabled"}>Se connecter à OneDrive</button>`}
+        <button class="large secondary" data-action="import-backup">Restaurer une sauvegarde</button>
+      </div>
+      <label class="checkbox-field"><input type="checkbox" data-action="toggle-cache" ${persistLocal ? "checked" : ""}> Conserver une copie chiffrée dans ce navigateur</label>
+      ${autonomous ? `<p class="notice"><strong>Version autonome, sans serveur ni Entra.</strong> Pour passer d’un PC à l’autre, exportez le JSON chiffré, déposez-le dans OneDrive via son site web, puis importez-le sur l’autre poste.</p>` : microsoftConfigured ? "" : `<p class="notice">La connexion OneDrive nécessite un identifiant client Microsoft dans <code>config.json</code>. Le mode local reste entièrement utilisable.</p>`}
+      ${message ? `<p class="notice success">${escapeHtml(message)}</p>` : ""}
+      ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
+    </section>
+    <section class="security-grid" aria-label="Sécurité">
+      <article><h2>Chiffrement local</h2><p>Vos données sont chiffrées dans le navigateur avec AES-GCM avant toute sauvegarde.</p></article>
+      <article><h2>Double accès</h2><p>Une phrase secrète et une clé de récupération permettent de déverrouiller votre coffre.</p></article>
+      <article><h2>${autonomous ? "Aucun appel réseau" : "Permissions minimales"}</h2><p>${autonomous ? "Le fichier autonome ne contacte aucun service. Les échanges OneDrive sont exclusivement manuels." : "OneDrive ne reçoit que des données chiffrées dans le dossier isolé de l’application."}</p></article>
+    </section>
+  </main>`;
+}
+
+function renderCreateVault(mode) {
+  return `<main class="auth-layout" id="main-content">
+    <form class="auth-card" data-form="create-vault">
+      <input type="hidden" name="mode" value="${escapeHtml(mode)}">
+      <p class="eyebrow">Nouveau coffre</p>
+      <h1>Créez votre phrase secrète</h1>
+      <p>Elle doit contenir au moins 12 caractères. Elle n’est jamais stockée. Une clé de récupération vous sera affichée une seule fois.</p>
+      ${input("passphrase", "Phrase secrète", "", { type: "password", required: true, autocomplete: "new-password" })}
+      ${input("confirmation", "Confirmer la phrase secrète", "", { type: "password", required: true, autocomplete: "new-password" })}
+      <button class="primary" type="submit">Créer mon coffre chiffré</button>
+      <button type="button" data-action="back">Retour</button>
+    </form>
+  </main>`;
+}
+
+function renderUnlock({ mode, importing = false, message = "" }) {
+  return `<main class="auth-layout" id="main-content">
+    <form class="auth-card" data-form="unlock">
+      <p class="eyebrow">Coffre chiffré</p>
+      <h1>Déverrouiller les données</h1>
+      <p>${importing ? "La restauration remplacera les données actuelles après déchiffrement." : mode === "onedrive" ? "Utilisez les identifiants de chiffrement de votre coffre OneDrive." : "Utilisez les identifiants de chiffrement de ce navigateur."}</p>
+      ${message ? `<p class="notice">${escapeHtml(message)}</p>` : ""}
+      ${select("credentialType", "Méthode", "passphrase", [["passphrase", "Phrase secrète"], ["recovery", "Clé de récupération"]])}
+      ${input("credential", "Phrase secrète ou clé de récupération", "", { type: "password", required: true, autocomplete: "off" })}
+      <button class="primary" type="submit">Déverrouiller</button>
+      <button type="button" data-action="back">Retour</button>
+    </form>
+  </main>`;
+}
+
+function renderRecovery(recoveryKey) {
+  return `<main class="auth-layout" id="main-content">
+    <section class="auth-card">
+      <p class="eyebrow">Sauvegarde indispensable</p>
+      <h1>Votre clé de récupération</h1>
+      <p>Conservez cette clé hors de l’application, par exemple dans un gestionnaire de mots de passe. Elle permet de récupérer le coffre si vous oubliez votre phrase secrète. Elle ne sera plus affichée.</p>
+      <code class="recovery-key">${escapeHtml(recoveryKey)}</code>
+      <div class="toolbar">
+        <button data-action="copy-recovery">Copier</button>
+        <button data-action="download-recovery">Télécharger</button>
+      </div>
+      <button class="primary" data-action="finish-recovery">J’ai sauvegardé ma clé, continuer</button>
+    </section>
+  </main>`;
+}
+
+function renderConflict(state) {
+  if (!state.conflict) {
+    return "";
+  }
+  return `<section class="notice error conflict" role="alert">
+    <strong>Conflit de synchronisation détecté.</strong>
+    <p>La version OneDrive a changé. Exportez votre version locale avant de la remplacer.</p>
+    <div class="toolbar">
+      <button data-action="export-backup">Exporter ma version locale</button>
+      <button data-action="pull-remote">Utiliser la version OneDrive</button>
+    </div>
+  </section>`;
+}
+
+function renderShell(state, content) {
+  return `<div class="app-shell">
+    <header class="topbar">
+      <div><strong>I-E</strong><span class="topbar-subtitle">Suivi patrimonial</span></div>
+      <div class="session-actions">
+        <span class="badge">${state.mode === "onedrive" ? "OneDrive" : "Mode local"}</span>
+        <button data-action="signout">Verrouiller</button>
+      </div>
+    </header>
+    <nav class="main-nav" aria-label="Navigation principale">
+      ${Object.entries(VIEW_LABELS).map(([view, label]) => `<button data-action="nav" data-view="${view}" ${state.currentView === view ? "aria-current=\"page\"" : ""}>${label}</button>`).join("")}
+    </nav>
+    ${state.syncMessage ? `<p class="notice ${state.conflict ? "error" : "success"}">${escapeHtml(state.syncMessage)}</p>` : ""}
+    ${renderConflict(state)}
+    <main class="content" id="main-content">${content}</main>
+    <footer class="footer">Révision ${state.vault.revision} · Dernière modification ${escapeHtml(localDateTimeLabel(new Date(state.vault.updatedAt)))}</footer>
+  </div>`;
+}
+
+function metric(label, value, detail = "") {
+  return `<article class="metric"><h2>${escapeHtml(label)}</h2><strong>${escapeHtml(value)}</strong>${detail ? `<p>${escapeHtml(detail)}</p>` : ""}</article>`;
+}
+
+function renderHistoryChart(snapshots) {
+  if (snapshots.length < 2) {
+    return empty("Enregistrez au moins deux instants pour visualiser l’évolution du patrimoine net.");
+  }
+  const width = 680;
+  const height = 240;
+  const padding = 24;
+  const values = snapshots.map(snapshot => snapshot.netWorth);
+  const minimum = Math.min(...values, 0);
+  const maximum = Math.max(...values, 0);
+  const range = maximum - minimum || 1;
+  const points = snapshots.map((snapshot, index) => {
+    const x = padding + index * (width - 2 * padding) / (snapshots.length - 1);
+    const y = height - padding - (snapshot.netWorth - minimum) / range * (height - 2 * padding);
+    return { x, y, snapshot };
+  });
+  return `<svg class="history-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Évolution du patrimoine net">
+    <title>Évolution du patrimoine net</title>
+    <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#cbd5e1" />
+    <polyline points="${points.map(point => `${point.x},${point.y}`).join(" ")}" fill="none" stroke="#2563eb" stroke-width="3" />
+    ${points.map(point => `<circle cx="${point.x}" cy="${point.y}" r="4" fill="#2563eb"><title>${escapeHtml(point.snapshot.date)} : ${escapeHtml(formatCurrency(point.snapshot.netWorth))}</title></circle>`).join("")}
+  </svg>`;
+}
+
+function renderDashboard(vault) {
+  const totals = calculateTotals(vault);
+  const currency = vault.baseCurrency;
+  const allocation = getAllocation(vault);
+  const allocationTotal = allocation.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+  const snapshots = [...vault.snapshots].reverse();
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Vue globale</p><h1>Tableau de bord</h1></div><button data-action="record-snapshot">Enregistrer l’état du jour</button></div>
+    <div class="metrics-grid">
+      ${metric("Patrimoine net", formatCurrency(totals.netWorth, currency), "Actifs moins crédits immobiliers")}
+      ${metric("Actifs totaux", formatCurrency(totals.totalAssets, currency))}
+      ${metric("Crédits immobiliers", formatCurrency(totals.debt, currency))}
+      ${metric("Plus ou moins-value", formatCurrency(totals.investmentGain, currency), "Investissements")}
+    </div>
+    <div class="dashboard-grid">
+      <article class="panel"><h2>Répartition des actifs</h2>
+        ${allocation.map(item => `<div class="allocation-row"><div><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(formatCurrency(item.value, currency))}</strong></div><progress max="${Math.max(1, allocationTotal)}" value="${Math.max(0, item.value)}" aria-label="${escapeHtml(item.label)}"></progress><small>${allocationTotal > 0 ? formatPercent(Math.max(0, item.value) / allocationTotal * 100) : "—"}</small></div>`).join("")}
+      </article>
+      <article class="panel"><h2>Synthèse</h2><dl class="summary-list">
+        <div><dt>Épargne</dt><dd>${escapeHtml(formatCurrency(totals.savings, currency))}</dd></div>
+        <div><dt>Investissements</dt><dd>${escapeHtml(formatCurrency(totals.investments, currency))}</dd></div>
+        <div><dt>Résidence principale</dt><dd>${escapeHtml(formatCurrency(totals.primaryResidence, currency))}</dd></div>
+        <div><dt>Immobilier locatif</dt><dd>${escapeHtml(formatCurrency(totals.rental, currency))}</dd></div>
+      </dl></article>
+    </div>
+    <article class="panel"><h2>Évolution du patrimoine net</h2>${renderHistoryChart(vault.snapshots)}
+      ${snapshots.length ? `<div class="table-scroll"><table><thead><tr><th>Date</th><th>Patrimoine net</th><th>Épargne</th><th>Investissements</th><th>Immobilier</th><th>Dettes</th></tr></thead><tbody>${snapshots.slice(0, 5).map(snapshot => `<tr><td>${escapeHtml(snapshot.date)}</td><td>${escapeHtml(formatCurrency(snapshot.netWorth, currency))}</td><td>${escapeHtml(formatCurrency(snapshot.savings, currency))}</td><td>${escapeHtml(formatCurrency(snapshot.investments, currency))}</td><td>${escapeHtml(formatCurrency(snapshot.realEstate, currency))}</td><td>${escapeHtml(formatCurrency(snapshot.debt, currency))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    </article>
+  </section>`;
+}
+
+function renderSavings(vault) {
+  const currency = vault.baseCurrency;
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Liquidités et projets</p><h1>Épargne</h1></div></div>
+    ${toolbar("savings")}
+    ${vault.savings.length ? `<div class="table-scroll"><table><thead><tr><th>Compte</th><th>Solde</th><th>Objectif</th><th>Progression</th><th>Actions</th></tr></thead><tbody>${vault.savings.map(account => {
+      const progress = account.goalAmount > 0 ? Math.max(0, Math.min(100, account.balance / account.goalAmount * 100)) : null;
+      return `<tr><td><strong>${escapeHtml(account.name)}</strong>${account.goalDate ? `<small>Objectif : ${escapeHtml(account.goalDate)}</small>` : ""}</td><td>${escapeHtml(formatCurrency(account.balance, currency))}</td><td>${account.goalAmount > 0 ? escapeHtml(formatCurrency(account.goalAmount, currency)) : "—"}</td><td>${progress === null ? "—" : `<progress max="100" value="${progress}" aria-label="Progression de ${escapeHtml(account.name)}"></progress><small>${formatPercent(progress)}</small>`}</td><td>${actions("savings", account.id, `<button data-action="transaction" data-id="${escapeHtml(account.id)}">Mouvement</button>`)}</td></tr>
+        <tr class="details-row"><td colspan="5"><details><summary>Historique des mouvements (${account.transactions.length})</summary>${account.transactions.length ? `<ul class="transaction-list">${[...account.transactions].reverse().map(transaction => `<li><span>${escapeHtml(transaction.date)} · ${transaction.type === "deposit" ? "Versement" : "Retrait"}${transaction.note ? ` · ${escapeHtml(transaction.note)}` : ""}</span><strong>${transaction.type === "deposit" ? "+" : "−"}${escapeHtml(formatCurrency(transaction.amount, currency))}</strong></li>`).join("")}</ul>` : empty("Aucun mouvement enregistré.")}</details></td></tr>`;
+    }).join("")}</tbody></table></div>` : empty("Ajoutez un compte d’épargne ou importez un fichier CSV.")}
+  </section>`;
+}
+
+function renderInvestments(vault) {
+  const currency = vault.baseCurrency;
+  const totals = calculateTotals(vault);
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Portefeuille</p><h1>Investissements</h1></div></div>
+    ${toolbar("investments")}
+    <p class="section-summary">Valeur actuelle : <strong>${escapeHtml(formatCurrency(totals.investments, currency))}</strong> · Capital investi : <strong>${escapeHtml(formatCurrency(totals.investedCapital, currency))}</strong> · Performance latente : <strong>${escapeHtml(formatCurrency(totals.investmentGain, currency))}</strong></p>
+    ${vault.investments.length ? `<div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th>Prix d’achat</th><th>Prix actuel</th><th>Valeur</th><th>Performance</th><th>Actions</th></tr></thead><tbody>${vault.investments.map(investment => {
+      const result = calculateInvestment(investment);
+      return `<tr><td><strong>${escapeHtml(investment.name)}</strong><small>${escapeHtml(investment.currency)}</small></td><td>${escapeHtml(investment.type)}</td><td>${escapeHtml(formatNumber(investment.quantity, 6))}</td><td>${escapeHtml(formatCurrency(investment.purchasePrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(investment.currentPrice, investment.currency))}</td><td>${escapeHtml(formatCurrency(result.currentValue, investment.currency))}</td><td class="${result.gain >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.gain, investment.currency))}<small>${formatPercent(result.gainPercent)}</small></td><td>${actions("investments", investment.id)}</td></tr>`;
+    }).join("")}</tbody></table></div>` : empty("Ajoutez une action, un ETF, une crypto ou un autre investissement.")}
+  </section>`;
+}
+
+function renderProperties(vault) {
+  const currency = vault.baseCurrency;
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Patrimoine immobilier</p><h1>Immobilier</h1></div></div>
+    ${toolbar("properties")}
+    ${vault.properties.length ? `<div class="property-grid">${vault.properties.map(property => {
+      const result = calculateProperty(property);
+      return `<article class="property-card"><div class="property-heading"><div><span class="badge">${property.usage === "rental" ? "Location" : "Résidence principale"}</span><h2>${escapeHtml(property.name)}</h2></div>${actions("properties", property.id)}</div>
+        ${property.address ? `<p>${escapeHtml(property.address)}</p>` : ""}
+        <dl class="summary-list">
+          <div><dt>Valeur actuelle</dt><dd>${escapeHtml(formatCurrency(property.currentValue, currency))}</dd></div>
+          <div><dt>Coût d’acquisition</dt><dd>${escapeHtml(formatCurrency(result.totalPurchaseCost, currency))}</dd></div>
+          <div><dt>Capital restant dû</dt><dd>${escapeHtml(formatCurrency(property.loanOutstanding, currency))}</dd></div>
+          <div><dt>Valeur nette du bien</dt><dd>${escapeHtml(formatCurrency(result.equity, currency))}</dd></div>
+          <div><dt>Cash-flow mensuel</dt><dd class="${result.monthlyCashFlow >= 0 ? "positive" : "negative"}">${escapeHtml(formatCurrency(result.monthlyCashFlow, currency))}</dd></div>
+        </dl>
+        ${property.usage === "rental" ? `<div class="rental-metrics"><span>Loyer net de vacance : <strong>${escapeHtml(formatCurrency(result.monthlyRentNet, currency))}</strong></span><span>Rendement : <strong>${formatPercent(result.rentalYield)}</strong></span><span>Cash-on-cash : <strong>${formatPercent(result.cashOnCash)}</strong></span></div>` : ""}
+      </article>`;
+    }).join("")}</div>` : empty("Ajoutez votre résidence principale ou un bien locatif.")}
+  </section>`;
+}
+
+function renderData(state) {
+  const vault = state.vault;
+  const autonomous = Boolean(state.config?.autonomous);
+  return `<section>
+    <div class="section-heading"><div><p class="eyebrow">Confidentialité et portabilité</p><h1>Données & synchronisation</h1></div></div>
+    <div class="dashboard-grid">
+      <article class="panel"><h2>Session</h2><dl class="summary-list"><div><dt>Mode</dt><dd>${autonomous ? "HTML autonome" : state.mode === "onedrive" ? "OneDrive" : "Local"}</dd></div><div><dt>Révision</dt><dd>${vault.revision}</dd></div><div><dt>État</dt><dd>${state.mode === "onedrive" ? (state.dirty ? "Modifications à synchroniser" : "Synchronisé") : state.persistLocal ? "Copie locale" : "Mémoire uniquement"}</dd></div></dl>
+        ${state.mode === "onedrive" ? `<div class="toolbar"><button class="primary" data-action="sync">Envoyer vers OneDrive</button><button data-action="pull-remote">Récupérer OneDrive</button></div>` : `<p>Les données restent dans ce navigateur. Exportez une sauvegarde pour les transférer.</p>`}
+      </article>
+      <article class="panel"><h2>Copie sur ce poste</h2><label class="checkbox-field"><input type="checkbox" data-action="toggle-cache" ${state.persistLocal ? "checked" : ""}> Conserver une copie chiffrée dans ce navigateur</label><p>Décochez cette option sur un poste partagé ou professionnel. Les jetons Microsoft ne sont jamais persistés.</p></article>
+    </div>
+    ${autonomous ? `<article class="panel"><h2>Synchronisation manuelle OneDrive</h2><ol><li>Exportez la sauvegarde chiffrée après vos modifications.</li><li>Déposez ce fichier dans OneDrive via le site web, sans utiliser Microsoft Graph.</li><li>Sur l’autre PC, téléchargez le fichier puis choisissez <strong>Restaurer une sauvegarde</strong>.</li></ol><p>Importez toujours la version la plus récente avant de modifier les données. Le fichier HTML ne synchronise rien automatiquement.</p></article>` : ""}
+    <article class="panel"><h2>Sauvegarde et restauration</h2><p>La sauvegarde JSON contient uniquement des données chiffrées. Conservez-la avec votre phrase secrète ou votre clé de récupération.</p><div class="toolbar"><button data-action="export-backup">Exporter la sauvegarde chiffrée</button><button data-action="import-backup">Restaurer une sauvegarde</button><button data-action="signout">Verrouiller le coffre</button><button class="danger" data-action="reset-local">Effacer la copie de ce navigateur</button></div></article>
+    <article class="panel"><h2>Confidentialité</h2><p>Aucune phrase secrète, clé de récupération ou donnée en clair n’est envoyée automatiquement à OneDrive. Sur le PC professionnel, respectez les règles de votre employeur et utilisez une session navigateur séparée.</p></article>
+  </section>`;
+}
+
+function renderApp(state) {
+  const views = {
+    dashboard: renderDashboard,
+    savings: renderSavings,
+    investments: renderInvestments,
+    properties: renderProperties,
+    data: () => renderData(state)
+  };
+  const renderView = views[state.currentView] || renderDashboard;
+  return renderShell(state, renderView(state.vault));
+}
+
+function renderItemFields(type, item = {}) {
+  if (type === "savings") {
+    return [
+      input("name", "Nom du compte", item.name || "", { required: true }),
+      input("balance", "Solde initial ou actuel", item.balance ?? 0, { type: "number", step: "0.01", required: true }),
+      input("goalAmount", "Objectif (€)", item.goalAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("goalDate", "Date de l’objectif", item.goalDate || "", { type: "date" })
+    ].join("");
+  }
+  if (type === "investments") {
+    return [
+      input("name", "Nom", item.name || "", { required: true }),
+      select("type", "Type", item.type || "etf", [["etf", "ETF"], ["stock", "Action"], ["crypto", "Crypto"], ["fund", "Fonds"], ["other", "Autre"]]),
+      input("quantity", "Quantité", item.quantity ?? "", { type: "number", min: 0, step: "any", required: true }),
+      input("purchasePrice", "Prix d’achat unitaire", item.purchasePrice ?? "", { type: "number", min: 0, step: "any", required: true }),
+      input("currentPrice", "Prix actuel unitaire", item.currentPrice ?? "", { type: "number", min: 0, step: "any", required: true }),
+      input("currency", "Devise", item.currency || "EUR", { required: true })
+    ].join("");
+  }
+  if (type === "properties") {
+    return [
+      input("name", "Nom du bien", item.name || "", { required: true }),
+      select("usage", "Usage", item.usage || "primary", [["primary", "Résidence principale"], ["rental", "Location"]]),
+      input("address", "Adresse", item.address || ""),
+      input("purchasePrice", "Prix d’achat", item.purchasePrice ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
+      input("purchaseExpenses", "Frais d’acquisition", item.purchaseExpenses ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("currentValue", "Valeur actuelle", item.currentValue ?? 0, { type: "number", min: 0, step: "0.01", required: true }),
+      input("loanAmount", "Montant initial du crédit", item.loanAmount ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("loanOutstanding", "Capital restant dû", item.loanOutstanding ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("monthlyLoanPayment", "Mensualité de crédit", item.monthlyLoanPayment ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("monthlyRent", "Loyer mensuel brut", item.monthlyRent ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("monthlyCharges", "Charges mensuelles", item.monthlyCharges ?? 0, { type: "number", min: 0, step: "0.01" }),
+      input("vacancyRate", "Vacance locative (%)", (item.vacancyRate ?? 0) * 100, { type: "number", min: 0, step: "0.01" })
+    ].join("");
+  }
+  if (type === "transaction") {
+    return [
+      input("amount", "Montant", "", { type: "number", min: "0.01", step: "0.01", required: true }),
+      select("type", "Type de mouvement", "deposit", [["deposit", "Versement"], ["withdrawal", "Retrait"]]),
+      input("date", "Date", new Date().toISOString().slice(0, 10), { type: "date", required: true }),
+      input("note", "Note", "")
+    ].join("");
+  }
+  throw new Error("Formulaire inconnu.");
+}
+
+exports.renderWelcome = renderWelcome;
+exports.renderCreateVault = renderCreateVault;
+exports.renderUnlock = renderUnlock;
+exports.renderRecovery = renderRecovery;
+exports.renderApp = renderApp;
+exports.renderItemFields = renderItemFields;
+};
+globalThis.I_E_CONFIG = {"microsoftClientId":"","redirectUri":"","authority":"https://login.microsoftonline.com/consumers/oauth2/v2.0","graphBaseUrl":"https://graph.microsoft.com/v1.0","scope":"Files.ReadWrite.AppFolder","storageFileName":"patrimoine.json","pbkdf2Iterations":600000,"autonomous":true};
+__require("js/app.js");
+})();
+</script>
+  </body>
+</html>

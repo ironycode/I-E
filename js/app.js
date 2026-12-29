@@ -104,6 +104,7 @@ function showInfo(title, content) {
 function showWelcome(error = "", message = "") {
   app.innerHTML = renderWelcome({
     microsoftConfigured: state.microsoftConfigured,
+    autonomous: Boolean(state.config?.autonomous),
     persistLocal: state.persistLocal,
     error,
     message
@@ -147,7 +148,7 @@ async function openLocal() {
   state.mode = "local";
   state.oneDrive = null;
   state.remoteETag = null;
-  const envelope = await state.storage.loadLocal();
+  const envelope = state.persistLocal ? await state.storage.loadLocal() : null;
   if (envelope) {
     showUnlock(envelope, "local");
   } else {
@@ -181,7 +182,7 @@ async function startOneDrive() {
     showUnlock(remote.envelope, "onedrive", { eTag: remote.eTag });
     return;
   }
-  const local = await state.storage.loadLocal();
+  const local = state.persistLocal ? await state.storage.loadLocal() : null;
   if (local) {
     showUnlock(local, "onedrive", {
       eTag: null,
@@ -264,8 +265,9 @@ async function exportBackup() {
     throw new Error("Déverrouillez d’abord un coffre.");
   }
   const envelope = await encryptWithSession(state.vault, state.session);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   downloadText(
-    `i-e-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`,
+    `i-e-sauvegarde-${timestamp}-r${state.vault.revision}.json`,
     JSON.stringify(envelope, null, 2),
     "application/json;charset=utf-8"
   );
@@ -537,8 +539,12 @@ document.addEventListener("change", async event => {
         toast("La préférence ne peut pas être conservée dans ce navigateur.", true);
       }
       if (!state.persistLocal) {
-        await state.storage.clearLocal();
-        toast("Copie locale désactivée et effacée.");
+        try {
+          await state.storage.clearLocal();
+          toast("Copie locale désactivée et effacée.");
+        } catch {
+          toast("Mode mémoire activé. La copie locale n’a pas pu être effacée ; exportez vos données avant de fermer.", true);
+        }
       } else if (state.vault && state.session) {
         await saveLocal(await encryptWithSession(state.vault, state.session));
         toast("Copie locale chiffrée activée.");
@@ -549,14 +555,21 @@ document.addEventListener("change", async event => {
   }
 });
 
+async function loadConfig() {
+  if (globalThis.I_E_CONFIG) {
+    return globalThis.I_E_CONFIG;
+  }
+  const response = await fetch("config.json", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Impossible de charger config.json.");
+  }
+  return response.json();
+}
+
 async function initialize() {
   try {
-    const response = await fetch("config.json", { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error("Impossible de charger config.json.");
-    }
-    state.config = await response.json();
-    state.microsoftConfigured = Boolean(state.config.microsoftClientId);
+    state.config = await loadConfig();
+    state.microsoftConfigured = Boolean(state.config.microsoftClientId) && !state.config.autonomous;
     if (state.microsoftConfigured) {
       state.auth = new MicrosoftAuth(state.config, {
         redirectUri: state.config.redirectUri || `${window.location.origin}${window.location.pathname}`
