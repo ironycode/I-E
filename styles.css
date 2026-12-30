@@ -485,10 +485,133 @@ td progress {
   text-align: right;
 }
 
-.history-chart {
+.history-chart,
+.line-chart {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.line-chart {
+  min-height: 18rem;
+  overflow: visible;
+}
+
+.chart-axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-control-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 1fr) minmax(14rem, 1fr);
+  gap: 1rem;
+  align-items: end;
+}
+
+.chart-global-toggle {
+  min-height: 2.8rem;
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.field-help {
+  margin: -0.35rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.chart-filter-group {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.chart-filter-group legend {
+  margin-bottom: 0.55rem;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.chart-filter-list,
+.chart-account-filters,
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.chart-filter-list .checkbox-field {
+  margin-bottom: 0;
+}
+
+.chart-account-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chart-account-filter {
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #f8fafc;
+}
+
+.chart-account-filter span,
+.chart-legend-item span {
+  min-width: 0;
+}
+
+.chart-account-filter strong,
+.chart-account-filter small,
+.chart-legend-item strong,
+.chart-legend-item small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.chart-account-filter small,
+.chart-legend-item small {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.chart-actions {
+  margin-bottom: 0;
+}
+
+.chart-metrics {
+  margin-top: 1rem;
+}
+
+.chart-panel {
+  overflow: hidden;
+}
+
+.chart-legend {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.chart-legend-item {
+  display: flex;
+  flex: 1 1 13rem;
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.chart-swatch {
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 0.35rem;
 }
 
 .table-scroll {
@@ -680,8 +803,17 @@ dialog form,
   }
 
   .security-grid,
-  .property-grid {
+  .property-grid,
+  .chart-account-filters {
     grid-template-columns: 1fr;
+  }
+
+  .chart-control-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-global-toggle {
+    grid-column: 1 / -1;
   }
 }
 
@@ -702,8 +834,17 @@ dialog form,
   }
 
   .dashboard-grid,
-  .form-grid {
+  .form-grid,
+  .chart-control-grid {
     grid-template-columns: 1fr;
+  }
+
+  .chart-global-toggle {
+    grid-column: auto;
+  }
+
+  .line-chart {
+    min-height: 14rem;
   }
 
   .metrics-grid {

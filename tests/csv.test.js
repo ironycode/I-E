@@ -39,3 +39,46 @@ test("fournit un modèle et refuse les colonnes manquantes", () => {
   assert.throws(() => importCsv(createVault(), "savings", "name,balance\nTest,100"), /Colonnes manquantes/);
   assert.throws(() => parseCsv('"non fermé'), /non fermé/);
 });
+
+test("conserve les nouveaux champs dans les allers-retours CSV", () => {
+  let vault = createVault();
+  vault = importCsv(vault, "savings", [
+    "name,balance,annual_return_rate,monthly_contribution,goal_amount,goal_date",
+    "Livret,1000,0.03,100,5000,2030-01-01"
+  ].join("\n")).vault;
+  vault = importCsv(vault, "investments", [
+    "name,type,quantity,purchase_price,current_price,annual_return_rate,currency",
+    "ETF,etf,10,100,120,0.07,EUR"
+  ].join("\n")).vault;
+  vault = importCsv(vault, "properties", [
+    "name,usage,address,purchase_price,purchase_expenses,current_value,annual_growth_rate,loan_amount,loan_outstanding,monthly_loan_payment,monthly_rent,monthly_charges,vacancy_rate",
+    "Maison,primary,,200000,10000,230000,0.02,150000,120000,700,0,100,0"
+  ].join("\n")).vault;
+  assert.equal(vault.savings[0].annualReturnRate, 0.03);
+  assert.equal(vault.savings[0].monthlyContribution, 100);
+  assert.equal(vault.investments[0].annualReturnRate, 0.07);
+  assert.equal(vault.properties[0].annualGrowthRate, 0.02);
+  const savingsRoundTrip = importCsv(createVault(), "savings", exportCsv(vault, "savings"));
+  const investmentsRoundTrip = importCsv(createVault(), "investments", exportCsv(vault, "investments"));
+  const propertiesRoundTrip = importCsv(createVault(), "properties", exportCsv(vault, "properties"));
+  assert.equal(savingsRoundTrip.vault.savings[0].annualReturnRate, 0.03);
+  assert.equal(savingsRoundTrip.vault.savings[0].monthlyContribution, 100);
+  assert.equal(investmentsRoundTrip.vault.investments[0].annualReturnRate, 0.07);
+  assert.equal(propertiesRoundTrip.vault.properties[0].annualGrowthRate, 0.02);
+});
+
+test("accepte les anciens CSV et initialise les nouveaux champs à zéro", () => {
+  const savings = importCsv(createVault(), "savings", "name,balance,goal_amount,goal_date\nAncien,500,1000,");
+  const investments = importCsv(createVault(), "investments", "name,type,quantity,purchase_price,current_price,currency\nAncien ETF,etf,1,100,110,EUR");
+  const properties = importCsv(createVault(), "properties", "name,usage,address,purchase_price,purchase_expenses,current_value,loan_amount,loan_outstanding,monthly_loan_payment,monthly_rent,monthly_charges,vacancy_rate\nAncien bien,rental,,100000,0,120000,80000,50000,500,800,100,0.05");
+  assert.equal(savings.imported, 1);
+  assert.equal(savings.vault.savings[0].annualReturnRate, 0);
+  assert.equal(savings.vault.savings[0].monthlyContribution, 0);
+  assert.equal(investments.vault.investments[0].annualReturnRate, 0);
+  assert.equal(properties.vault.properties[0].annualGrowthRate, 0);
+});
+
+test("refuse toujours les anciennes colonnes obligatoires manquantes", () => {
+  assert.throws(() => importCsv(createVault(), "investments", "name,type,quantity,purchase_price,current_price,annual_return_rate\nETF,etf,1,100,110,0.07"), /currency/);
+  assert.throws(() => importCsv(createVault(), "properties", "name,usage,current_value\nBien,primary,100000"), /Colonnes manquantes/);
+});

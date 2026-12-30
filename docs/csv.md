@@ -10,6 +10,8 @@ Les imports ajoutent des éléments avec de nouveaux identifiants. Ils ne rempla
 | --- | --- | --- |
 | `name` | oui | Nom du compte |
 | `balance` | oui | Solde actuel |
+| `annual_return_rate` | non | Rendement annuel moyen en décimal ; `0.03` pour 3 %, `0` par défaut, borné entre `-1` et `1` |
+| `monthly_contribution` | non | Versement mensuel prévu pour la prévision, `0` par défaut ; ne crée pas de mouvement bancaire |
 | `goal_amount` | non | Montant de l’objectif, `0` par défaut |
 | `goal_date` | non | Date ISO `AAAA-MM-JJ` |
 
@@ -22,6 +24,7 @@ Les imports ajoutent des éléments avec de nouveaux identifiants. Ils ne rempla
 | `quantity` | oui | Quantité détenue |
 | `purchase_price` | oui | Prix d’achat unitaire |
 | `current_price` | oui | Prix actuel unitaire |
+| `annual_return_rate` | non | Rendement annuel moyen en décimal ; `0.07` pour 7 %, `0` par défaut, borné entre `-1` et `1` |
 | `currency` | non | Code ISO à trois lettres ; devise du coffre par défaut et devise unique acceptée |
 
 ## Immobilier — `properties`
@@ -34,12 +37,19 @@ Les imports ajoutent des éléments avec de nouveaux identifiants. Ils ne rempla
 | `purchase_price` | oui | Prix d’achat |
 | `purchase_expenses` | non | Frais d’acquisition |
 | `current_value` | oui | Valeur actuelle |
+| `annual_growth_rate` | non | Appréciation annuelle moyenne en décimal ; `0.02` pour 2 %, `0` par défaut, bornée entre `-1` et `1` |
 | `loan_amount` | non | Montant initial du crédit |
 | `loan_outstanding` | non | Capital restant dû |
 | `monthly_loan_payment` | non | Mensualité de crédit |
 | `monthly_rent` | non | Loyer mensuel brut |
 | `monthly_charges` | non | Charges mensuelles |
 | `vacancy_rate` | non | Taux de vacance entre `0` et `1` ; `0.05` pour 5 % |
+
+## Compatibilité et hypothèses
+
+Les colonnes `annual_return_rate`, `monthly_contribution` et `annual_growth_rate` sont optionnelles à l’import. Les anciens fichiers qui ne les contiennent pas restent acceptés et les valeurs correspondantes sont initialisées à `0`. Les taux sont exprimés en décimal dans les CSV, alors que les formulaires les affichent en pourcentages.
+
+Les taux sont bornés entre `-1` et `1` lors de la normalisation ; les versements mensuels négatifs sont ramenés à `0`. Il est recommandé de saisir des hypothèses réalistes et de vérifier le résultat après import. Ces champs alimentent uniquement les projections indicatives de la page **Courbes & prévisions**. Le versement mensuel d’épargne ne modifie pas le solde et n’ajoute pas de transaction ; il faut enregistrer les mouvements réels séparément.
 
 ## Limites des CSV
 

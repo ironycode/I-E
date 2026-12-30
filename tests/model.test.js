@@ -128,6 +128,32 @@ test("normalise les sauvegardes et refuse les versions futures", () => {
   assert.throws(() => normalizeVault(null), /invalide/);
 });
 
+test("initialise et normalise les hypothèses de prévision", () => {
+  const vault = normalizeVault({
+    savings: [{ name: "Épargne", balance: 100, annualReturnRate: 4, monthlyContribution: -20 }],
+    investments: [{ name: "ETF", quantity: 1, purchasePrice: 100, currentPrice: 110, annualReturnRate: -2, currency: "EUR" }],
+    properties: [{ name: "Bien", currentValue: 100000, annualGrowthRate: 0.03 }]
+  });
+  assert.equal(vault.savings[0].annualReturnRate, 1);
+  assert.equal(vault.savings[0].monthlyContribution, 0);
+  assert.equal(vault.investments[0].annualReturnRate, -1);
+  assert.equal(vault.properties[0].annualGrowthRate, 0.03);
+  const legacy = normalizeVault({ savings: [{ name: "Ancien", balance: 100 }] });
+  assert.equal(legacy.savings[0].annualReturnRate, 0);
+  assert.equal(legacy.savings[0].monthlyContribution, 0);
+  assert.equal(legacy.investments.length, 0);
+});
+
+test("enregistre le détail de chaque compte dans les instantanés", () => {
+  const vault = recordSnapshot(populatedVault(), new Date("2026-01-01T12:00:00Z"));
+  assert.equal(vault.snapshots[0].accounts.length, 4);
+  assert.deepEqual(vault.snapshots[0].accounts.map(account => account.value), [5000, 1200, 110000, 100000]);
+  const normalized = normalizeVault(vault);
+  assert.deepEqual(normalized.snapshots[0].accounts, vault.snapshots[0].accounts);
+  const legacy = normalizeVault({ snapshots: [{ date: "2025-01-01", netWorth: 10 }] });
+  assert.equal(Object.hasOwn(legacy.snapshots[0], "accounts"), false);
+});
+
 test("refuse les devises incohérentes au lieu de fausser les totaux", () => {
   const vault = populatedVault();
   assert.throws(() => upsertVaultItem(vault, "investments", {

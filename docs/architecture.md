@@ -24,10 +24,13 @@ mindmap
         Comptes
         Objectifs
         Versements et retraits
+        Rendement annuel moyen
+        Versement mensuel prévu
       Investissements
         Valorisation
         Performance
         Répartition
+        Rendement annuel moyen
       Immobilier
         Résidence principale
         Location
@@ -35,6 +38,14 @@ mindmap
           Crédits
           Vacance
           Rentabilité
+          Appréciation annuelle moyenne
+      Courbes et prévisions
+        Courbes SVG par compte et global
+        Filtres par type et par compte
+        Historique, prévision ou vue combinée
+        Durée de 1 à 50 ans
+        Instantanés détaillés par compte
+        Hypothèses indicatives documentées
     Sécurité
       Chiffrement dans le navigateur
       Web Crypto API
@@ -88,6 +99,9 @@ mindmap
 5. OneDrive est utilisé manuellement via son site web pour transporter les sauvegardes ; l’application autonome ne contacte ni OneDrive ni Microsoft Graph.
 6. Les transferts entre postes sont séquentiels : importer la version la plus récente avant de modifier, puis exporter une nouvelle version. Il n’existe pas de fusion automatique.
 7. L’ancienne version modulaire conserve son connecteur Graph optionnel, isolé du livrable autonome.
+8. `js/forecast.js` calcule les valeurs actuelles, les projections mensuelles et les séries filtrées ; `js/charts.js` les rend en SVG sans bibliothèque ni ressource externe.
+9. Les nouveaux instantanés enregistrent la valeur de chaque compte. Les anciens instantanés restent lisibles pour le total global non filtré, mais ne permettent pas de reconstituer une courbe individuelle ou un total filtré.
+10. Les projections utilisent des hypothèses indicatives documentées dans l’interface : capitalisation mensuelle à partir du taux annuel, versements d’épargne en fin de mois, dette immobilière constante et absence de fiscalité, d’inflation et d’amortissement du crédit.
 
 ## Limites de la V1
 
