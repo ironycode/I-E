@@ -74,11 +74,34 @@ test("accepte les anciens CSV et initialise les nouveaux champs à zéro", () =>
   assert.equal(savings.imported, 1);
   assert.equal(savings.vault.savings[0].annualReturnRate, 0);
   assert.equal(savings.vault.savings[0].monthlyContribution, 0);
+  assert.equal(savings.vault.savings[0].partnerShare, 0);
   assert.equal(investments.vault.investments[0].annualReturnRate, 0);
+  assert.equal(investments.vault.investments[0].partnerShare, 0);
   assert.equal(properties.vault.properties[0].annualGrowthRate, 0);
+  assert.equal(properties.vault.properties[0].partnerShare, 0);
+  assert.equal(properties.vault.properties[0].annualLoanRate, 0);
 });
 
 test("refuse toujours les anciennes colonnes obligatoires manquantes", () => {
   assert.throws(() => importCsv(createVault(), "investments", "name,type,quantity,purchase_price,current_price,annual_return_rate\nETF,etf,1,100,110,0.07"), /currency/);
   assert.throws(() => importCsv(createVault(), "properties", "name,usage,current_value\nBien,primary,100000"), /Colonnes manquantes/);
+});
+
+test("conserve les quotes-parts et le taux du crédit dans les CSV", () => {
+  let vault = createVault();
+  vault = importCsv(vault, "savings", "name,balance,partner_share,goal_amount,goal_date\nLivret,1000,0.5,5000,").vault;
+  vault = importCsv(vault, "investments", "name,type,quantity,purchase_price,current_price,partner_share,currency\nETF,etf,1,100,120,0.25,EUR").vault;
+  vault = importCsv(vault, "properties", "name,usage,address,purchase_price,purchase_expenses,current_value,partner_share,loan_amount,loan_outstanding,annual_loan_rate,monthly_loan_payment,monthly_rent,monthly_charges,vacancy_rate\nMaison,primary,,200000,0,230000,0.4,150000,120000,0.035,700,0,100,0").vault;
+  assert.equal(vault.savings[0].partnerShare, 0.5);
+  assert.equal(vault.investments[0].partnerShare, 0.25);
+  assert.equal(vault.properties[0].partnerShare, 0.4);
+  assert.equal(vault.properties[0].annualLoanRate, 0.035);
+  for (const type of ["savings", "investments", "properties"]) {
+    const roundTrip = importCsv(createVault(), type, exportCsv(vault, type));
+    assert.equal(roundTrip.imported, 1);
+    assert.equal(roundTrip.errors.length, 0);
+  }
+  const propertyRoundTrip = importCsv(createVault(), "properties", exportCsv(vault, "properties"));
+  assert.equal(propertyRoundTrip.vault.properties[0].partnerShare, 0.4);
+  assert.equal(propertyRoundTrip.vault.properties[0].annualLoanRate, 0.035);
 });

@@ -136,3 +136,61 @@ test("échappe les noms dans les filtres, la légende et le SVG", () => {
   assert.equal(html.includes("<script>alert(1)</script>"), false);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 });
+
+test("affiche les quotes-parts, les totaux par personne et la ventilation du crédit", () => {
+  const vault = fixture();
+  vault.savings[0].partnerShare = 0.5;
+  vault.investments[0].partnerShare = 0.25;
+  vault.properties[0].partnerShare = 0.5;
+  vault.properties[0].annualLoanRate = 0.06;
+  vault.properties[0].monthlyLoanPayment = 1000;
+  const state = {
+    vault,
+    mode: "local",
+    persistLocal: true,
+    conflict: null,
+    syncMessage: "",
+    chart: { duration: 1, mode: "projection", owner: "partner", showGlobal: true, types: {}, accounts: {} }
+  };
+  const dashboard = renderApp({ ...state, currentView: "dashboard" });
+  assert.match(dashboard, /Ta part nette/);
+  assert.match(dashboard, /Part nette de ta compagne/);
+  assert.match(dashboard, /Répartition entre toi et ta compagne/);
+  const savings = renderApp({ ...state, currentView: "savings" });
+  assert.match(savings, /Quote-part/);
+  assert.match(savings, /Compagne :/);
+  const investments = renderApp({ ...state, currentView: "investments" });
+  assert.match(investments, /Quote-part/);
+  const properties = renderApp({ ...state, currentView: "properties" });
+  assert.match(properties, /Intérêts estimés ce mois/);
+  assert.match(properties, /Capital remboursé ce mois/);
+  assert.match(properties, /Capital restant dû après ce mois/);
+  const forecast = renderApp({ ...state, currentView: "forecast" });
+  assert.match(forecast, /name="owner"/);
+  assert.match(forecast, /Part de ma compagne/);
+  assert.match(forecast, /Quotes-parts/);
+  const propertyForm = renderItemFields("properties", vault.properties[0]);
+  assert.match(propertyForm, /name="partnerShare" type="number" value="50"/);
+  assert.match(propertyForm, /name="annualLoanRate" type="number" value="6"/);
+  assert.match(propertyForm, /intérêts \+ capital/);
+});
+
+test("avertit sur les intérêts impayés et les anciens instantanés sans quote-part", () => {
+  const vault = fixture();
+  vault.properties[0].annualLoanRate = 0.12;
+  vault.properties[0].monthlyLoanPayment = 50;
+  vault.snapshots = [{ date: "2025-01-01", netWorth: 1000, savings: 1000, investments: 0, realEstate: 0, debt: 0 }];
+  const state = {
+    vault,
+    mode: "local",
+    persistLocal: true,
+    conflict: null,
+    syncMessage: "",
+    chart: { duration: 2, mode: "history", owner: "user", showGlobal: true, types: {}, accounts: {} }
+  };
+  const properties = renderApp({ ...state, currentView: "properties" });
+  assert.match(properties, /Amortissement négatif/);
+  const forecast = renderApp({ ...state, currentView: "forecast" });
+  assert.match(forecast, /sans quote-part/);
+  assert.match(forecast, /ignorés dans cette vision/);
+});

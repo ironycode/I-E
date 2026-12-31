@@ -18,6 +18,34 @@ function rate(value) {
   return Math.min(1, Math.max(-1, number(value, 0)));
 }
 
+function share(value) {
+  return Math.min(1, Math.max(0, number(value, 0)));
+}
+
+function optionalNumber(value) {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function calculationNumber(value) {
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+export function ownershipFactor(item, owner = "all") {
+  const partnerShare = share(item?.partnerShare);
+  if (owner === "user") {
+    return 1 - partnerShare;
+  }
+  if (owner === "partner") {
+    return partnerShare;
+  }
+  return 1;
+}
+
 function identifier(value, prefix, used) {
   let id = text(value) || uniqueId(prefix);
   while (used.has(id)) {
@@ -42,6 +70,7 @@ function normalizeSavings(account, used, transactionUsed) {
     id: identifier(account?.id, "savings", used),
     name: text(account?.name, "Compte épargne"),
     balance: number(account?.balance),
+    partnerShare: share(account?.partnerShare),
     annualReturnRate: rate(account?.annualReturnRate),
     monthlyContribution: number(account?.monthlyContribution, 0, 0),
     goalAmount: number(account?.goalAmount, 0, 0),
@@ -60,6 +89,7 @@ function normalizeInvestment(investment, used) {
     quantity: number(investment?.quantity, 0, 0),
     purchasePrice: number(investment?.purchasePrice, 0, 0),
     currentPrice: number(investment?.currentPrice, 0, 0),
+    partnerShare: share(investment?.partnerShare),
     annualReturnRate: rate(investment?.annualReturnRate),
     currency: text(investment?.currency, "EUR").toUpperCase().slice(0, 3) || "EUR",
     updatedAt: text(investment?.updatedAt, new Date().toISOString())
@@ -75,9 +105,11 @@ function normalizeProperty(property, used) {
     purchasePrice: number(property?.purchasePrice, 0, 0),
     purchaseExpenses: number(property?.purchaseExpenses, 0, 0),
     currentValue: number(property?.currentValue, 0, 0),
+    partnerShare: share(property?.partnerShare),
     annualGrowthRate: rate(property?.annualGrowthRate),
     loanAmount: number(property?.loanAmount, 0, 0),
     loanOutstanding: number(property?.loanOutstanding, 0, 0),
+    annualLoanRate: share(property?.annualLoanRate),
     monthlyLoanPayment: number(property?.monthlyLoanPayment, 0, 0),
     monthlyRent: number(property?.monthlyRent, 0, 0),
     monthlyCharges: number(property?.monthlyCharges, 0, 0),
@@ -86,15 +118,19 @@ function normalizeProperty(property, used) {
 }
 
 function normalizeSnapshotAccount(account) {
+  const partnerShare = optionalNumber(account?.partnerShare);
   return {
     id: text(account?.id),
     type: ["savings", "investments", "properties"].includes(account?.type) ? account.type : "savings",
     name: text(account?.name, "Compte"),
-    value: number(account?.value)
+    value: number(account?.value),
+    ...(partnerShare === undefined ? {} : { partnerShare: share(partnerShare) })
   };
 }
 
 function normalizeSnapshot(snapshot) {
+  const userNetWorth = optionalNumber(snapshot?.userNetWorth);
+  const partnerNetWorth = optionalNumber(snapshot?.partnerNetWorth);
   return {
     date: text(snapshot?.date, new Date().toISOString().slice(0, 10)).slice(0, 10),
     netWorth: number(snapshot?.netWorth),
@@ -102,6 +138,8 @@ function normalizeSnapshot(snapshot) {
     investments: number(snapshot?.investments),
     realEstate: number(snapshot?.realEstate),
     debt: number(snapshot?.debt),
+    ...(userNetWorth === undefined ? {} : { userNetWorth: number(userNetWorth) }),
+    ...(partnerNetWorth === undefined ? {} : { partnerNetWorth: number(partnerNetWorth) }),
     ...(Array.isArray(snapshot?.accounts) ? {
       accounts: snapshot.accounts.map(normalizeSnapshotAccount).filter(account => account.id)
     } : {})
@@ -233,11 +271,30 @@ export function calculateInvestment(investment) {
   };
 }
 
+export function calculateLoanPayment(property, outstanding = property.loanOutstanding) {
+  const balance = Math.max(0, calculationNumber(outstanding));
+  const annualRate = Math.min(1, Math.max(0, calculationNumber(property.annualLoanRate)));
+  const interest = balance * annualRate / 12;
+  const scheduledPayment = Math.max(0, calculationNumber(property.monthlyLoanPayment));
+  const payment = Math.min(scheduledPayment, balance + interest);
+  const capital = Math.min(balance, Math.max(0, payment - interest));
+  const shortfall = Math.max(0, interest - payment);
+  return {
+    interest,
+    capital,
+    payment,
+    scheduledPayment,
+    shortfall,
+    nextOutstanding: Math.max(0, balance + interest - payment)
+  };
+}
+
 export function calculateProperty(property) {
   const totalPurchaseCost = property.purchasePrice + property.purchaseExpenses;
   const equity = property.currentValue - property.loanOutstanding;
   const cashInvested = Math.max(0, totalPurchaseCost - property.loanAmount);
   const monthlyRentNet = property.monthlyRent * (1 - property.vacancyRate);
+  const loanPayment = calculateLoanPayment(property);
   const monthlyCashFlow = property.usage === "rental"
     ? monthlyRentNet - property.monthlyCharges - property.monthlyLoanPayment
     : -property.monthlyCharges - property.monthlyLoanPayment;
@@ -249,6 +306,11 @@ export function calculateProperty(property) {
     monthlyRentNet,
     monthlyCashFlow,
     annualCashFlow,
+    monthlyLoanInterest: loanPayment.interest,
+    monthlyLoanCapital: loanPayment.capital,
+    monthlyLoanPaymentActual: loanPayment.payment,
+    monthlyLoanShortfall: loanPayment.shortfall,
+    nextLoanOutstanding: loanPayment.nextOutstanding,
     rentalYield: property.usage === "rental" && totalPurchaseCost > 0
       ? annualCashFlow / totalPurchaseCost * 100
       : null,
@@ -258,20 +320,20 @@ export function calculateProperty(property) {
   };
 }
 
-export function calculateTotals(vault) {
+export function calculateTotals(vault, owner = "all") {
   if (vault.investments.some(investment => investment.currency !== vault.baseCurrency)) {
     throw new Error("Impossible d’additionner des devises différentes sans taux de conversion.");
   }
-  const savings = vault.savings.reduce((sum, account) => sum + account.balance, 0);
-  const investments = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).currentValue, 0);
-  const investedCapital = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).invested, 0);
+  const savings = vault.savings.reduce((sum, account) => sum + account.balance * ownershipFactor(account, owner), 0);
+  const investments = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).currentValue * ownershipFactor(investment, owner), 0);
+  const investedCapital = vault.investments.reduce((sum, investment) => sum + calculateInvestment(investment).invested * ownershipFactor(investment, owner), 0);
   const primaryResidence = vault.properties
     .filter(property => property.usage === "primary")
-    .reduce((sum, property) => sum + property.currentValue, 0);
+    .reduce((sum, property) => sum + property.currentValue * ownershipFactor(property, owner), 0);
   const rental = vault.properties
     .filter(property => property.usage === "rental")
-    .reduce((sum, property) => sum + property.currentValue, 0);
-  const debt = vault.properties.reduce((sum, property) => sum + property.loanOutstanding, 0);
+    .reduce((sum, property) => sum + property.currentValue * ownershipFactor(property, owner), 0);
+  const debt = vault.properties.reduce((sum, property) => sum + property.loanOutstanding * ownershipFactor(property, owner), 0);
   const realEstate = primaryResidence + rental;
   return {
     savings,
@@ -287,8 +349,8 @@ export function calculateTotals(vault) {
   };
 }
 
-export function getAllocation(vault) {
-  const totals = calculateTotals(vault);
+export function getAllocation(vault, owner = "all") {
+  const totals = calculateTotals(vault, owner);
   return [
     { label: "Épargne", value: totals.savings, color: "#2563eb" },
     { label: "Investissements", value: totals.investments, color: "#7c3aed" },
@@ -300,27 +362,39 @@ export function getAllocation(vault) {
 export function recordSnapshot(vault, date = new Date()) {
   const next = structuredClone(vault);
   const totals = calculateTotals(next);
+  const userTotals = calculateTotals(next, "user");
+  const partnerTotals = calculateTotals(next, "partner");
   const day = date.toISOString().slice(0, 10);
   const snapshot = {
     date: day,
     netWorth: totals.netWorth,
+    userNetWorth: userTotals.netWorth,
+    partnerNetWorth: partnerTotals.netWorth,
     savings: totals.savings,
     investments: totals.investments,
     realEstate: totals.realEstate,
     debt: totals.debt,
     accounts: [
-      ...next.savings.map(account => ({ id: account.id, type: "savings", name: account.name, value: account.balance })),
+      ...next.savings.map(account => ({
+        id: account.id,
+        type: "savings",
+        name: account.name,
+        value: account.balance,
+        partnerShare: account.partnerShare
+      })),
       ...next.investments.map(investment => ({
         id: investment.id,
         type: "investments",
         name: investment.name,
-        value: calculateInvestment(investment).currentValue
+        value: calculateInvestment(investment).currentValue,
+        partnerShare: investment.partnerShare
       })),
       ...next.properties.map(property => ({
         id: property.id,
         type: "properties",
         name: property.name,
-        value: calculateProperty(property).equity
+        value: calculateProperty(property).equity,
+        partnerShare: property.partnerShare
       }))
     ]
   };

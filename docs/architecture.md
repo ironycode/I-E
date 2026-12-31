@@ -20,31 +20,37 @@ mindmap
       Fonctionnement file:// validé avec Chromium
     Fonctionnalités
       Tableau de bord patrimonial
+      Répartition utilisateur et compagne
       Épargne
         Comptes
         Objectifs
         Versements et retraits
+        Quote-part de propriété
         Rendement annuel moyen
         Versement mensuel prévu
       Investissements
         Valorisation
         Performance
+        Quote-part de propriété
         Répartition
         Rendement annuel moyen
       Immobilier
         Résidence principale
         Location
           Loyers et charges
-          Crédits
+          Quote-part sur la valeur et la dette
+          Intérêts et capital remboursé
+          Amortissement du crédit
           Vacance
           Rentabilité
           Appréciation annuelle moyenne
       Courbes et prévisions
         Courbes SVG par compte et global
+        Vision globale ou par personne
         Filtres par type et par compte
         Historique, prévision ou vue combinée
         Durée de 1 à 50 ans
-        Instantanés détaillés par compte
+        Instantanés détaillés par compte et par quote-part
         Hypothèses indicatives documentées
     Sécurité
       Chiffrement dans le navigateur
@@ -99,13 +105,14 @@ mindmap
 5. OneDrive est utilisé manuellement via son site web pour transporter les sauvegardes ; l’application autonome ne contacte ni OneDrive ni Microsoft Graph.
 6. Les transferts entre postes sont séquentiels : importer la version la plus récente avant de modifier, puis exporter une nouvelle version. Il n’existe pas de fusion automatique.
 7. L’ancienne version modulaire conserve son connecteur Graph optionnel, isolé du livrable autonome.
-8. `js/forecast.js` calcule les valeurs actuelles, les projections mensuelles et les séries filtrées ; `js/charts.js` les rend en SVG sans bibliothèque ni ressource externe.
-9. Les nouveaux instantanés enregistrent la valeur de chaque compte. Les anciens instantanés restent lisibles pour le total global non filtré, mais ne permettent pas de reconstituer une courbe individuelle ou un total filtré.
-10. Les projections utilisent des hypothèses indicatives documentées dans l’interface : capitalisation mensuelle à partir du taux annuel, versements d’épargne en fin de mois, dette immobilière constante et absence de fiscalité, d’inflation et d’amortissement du crédit.
+8. `js/model.js` normalise `partnerShare` et `annualLoanRate`, calcule les totaux par personne et ventile chaque mensualité de crédit. `js/forecast.js` applique ces règles aux valeurs actuelles, aux projections mensuelles et aux séries filtrées ; `js/charts.js` les rend en SVG sans bibliothèque ni ressource externe.
+9. Les nouveaux instantanés enregistrent la valeur et la quote-part de chaque compte, ainsi que les patrimoines nets utilisateur et compagne. Les anciens instantanés restent lisibles pour le total global non filtré, mais leur quote-part absente n’est pas inventée pour les visions par personne.
+10. Les projections utilisent des hypothèses indicatives documentées dans l’interface : capitalisation mensuelle à partir du taux annuel, versements d’épargne en fin de mois, intérêts du crédit sur le capital restant dû au taux annuel divisé par 12, capital remboursé et dernière échéance plafonnée. Une mensualité insuffisante produit un avertissement et un amortissement négatif explicite ; fiscalité, inflation et capitalisation des loyers et charges restent exclues.
+11. La quote-part est une répartition comptable des actifs et des dettes, pas un partage de session ni un accès simultané des deux personnes à l’application.
 
 ## Limites de la V1
 
-- un seul utilisateur et des transferts séquentiels entre deux postes ;
+- un seul accès utilisateur à la fois, malgré la répartition comptable avec une compagne, et des transferts séquentiels entre deux postes ;
 - pas de connexion bancaire ni de cours automatiques ;
 - pas de fusion automatique de modifications concurrentes ;
 - comportement `file://`, IndexedDB et Web Crypto dépendant du navigateur ;
