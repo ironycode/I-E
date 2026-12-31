@@ -1,4 +1,4 @@
-import { calculateInvestment, calculateProperty } from "./model.js";
+import { calculateInvestment, calculateLoanPayment, calculateProperty, ownershipFactor } from "./model.js";
 
 export const CHART_TYPES = [
   { id: "savings", label: "Épargne" },
@@ -27,6 +27,7 @@ export function createChartOptions() {
   return {
     duration: 10,
     mode: "combined",
+    owner: "all",
     showGlobal: true,
     types: { savings: true, investments: true, properties: true },
     accounts: {}
@@ -53,6 +54,7 @@ export function normalizeChartOptions(options = {}) {
   return {
     duration: Number.isFinite(duration) ? Math.min(50, Math.max(1, Math.round(duration))) : defaults.duration,
     mode: ["history", "projection", "combined"].includes(options.mode) ? options.mode : defaults.mode,
+    owner: ["all", "user", "partner"].includes(options.owner) ? options.owner : defaults.owner,
     showGlobal: options.showGlobal !== false,
     types,
     accounts
@@ -62,6 +64,10 @@ export function normalizeChartOptions(options = {}) {
 function finiteNumber(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function shareNumber(value) {
+  return Math.min(1, Math.max(0, finiteNumber(value)));
 }
 
 function dateOnly(value) {
@@ -97,6 +103,7 @@ function currentAccounts(vault) {
       id: account.id,
       type: "savings",
       name: account.name,
+      partnerShare: shareNumber(account.partnerShare),
       currentValue: finiteNumber(account.balance),
       grossValue: finiteNumber(account.balance),
       annualRate: finiteNumber(account.annualReturnRate),
@@ -110,6 +117,7 @@ function currentAccounts(vault) {
         id: investment.id,
         type: "investments",
         name: investment.name,
+        partnerShare: shareNumber(investment.partnerShare),
         currentValue: finiteNumber(value),
         grossValue: finiteNumber(value),
         annualRate: finiteNumber(investment.annualReturnRate),
@@ -124,11 +132,15 @@ function currentAccounts(vault) {
         id: property.id,
         type: "properties",
         name: property.name,
+        partnerShare: shareNumber(property.partnerShare),
         currentValue: finiteNumber(result.equity),
         grossValue: finiteNumber(property.currentValue),
         annualRate: finiteNumber(property.annualGrowthRate),
         monthlyContribution: 0,
         debt: finiteNumber(property.loanOutstanding),
+        annualLoanRate: shareNumber(property.annualLoanRate),
+        monthlyLoanPayment: Math.max(0, finiteNumber(property.monthlyLoanPayment)),
+        amortizeLoan: true,
         isCurrent: true
       };
     })
@@ -154,6 +166,7 @@ export function getChartAccounts(vault) {
           key,
           currentValue: null,
           grossValue: null,
+          partnerShare: Number.isFinite(account.partnerShare) ? account.partnerShare : null,
           annualRate: 0,
           monthlyContribution: 0,
           debt: 0,
@@ -172,6 +185,64 @@ function isSelected(account, options) {
   return options.types[account.type] !== false && options.accounts[account.key] !== false;
 }
 
+function factorForOwner(account, owner) {
+  if (owner === "all") {
+    return 1;
+  }
+  if (!Number.isFinite(account.partnerShare)) {
+    return null;
+  }
+  return ownershipFactor(account, owner);
+}
+
+function accountForOwner(account, owner) {
+  const factor = factorForOwner(account, owner);
+  if (factor === null) {
+    return null;
+  }
+  if (factor === 1) {
+    return account;
+  }
+  return {
+    ...account,
+    currentValue: finiteNumber(account.currentValue) * factor,
+    grossValue: finiteNumber(account.grossValue) * factor,
+    debt: finiteNumber(account.debt) * factor,
+    monthlyContribution: finiteNumber(account.monthlyContribution) * factor,
+    monthlyLoanPayment: finiteNumber(account.monthlyLoanPayment) * factor
+  };
+}
+
+function globalLabel(filtered, owner) {
+  const label = filtered ? "Total des comptes cochés" : "Patrimoine global";
+  if (owner === "user") {
+    return `${label} · à toi`;
+  }
+  if (owner === "partner") {
+    return `${label} · compagne`;
+  }
+  return label;
+}
+
+function ownerNetWorthFromSnapshot(snapshot, owner) {
+  const key = owner === "user" ? "userNetWorth" : "partnerNetWorth";
+  if (Number.isFinite(snapshot[key])) {
+    return snapshot[key];
+  }
+  if (!Array.isArray(snapshot.accounts) || !snapshot.accounts.length || !Number.isFinite(snapshot.netWorth)) {
+    return null;
+  }
+  if (snapshot.accounts.some(account => !Number.isFinite(account.value) || !Number.isFinite(account.partnerShare))) {
+    return null;
+  }
+  const fullTotal = snapshot.accounts.reduce((sum, account) => sum + account.value, 0);
+  const tolerance = Math.max(1, Math.abs(snapshot.netWorth)) * 0.000001;
+  if (Math.abs(fullTotal - snapshot.netWorth) > tolerance) {
+    return null;
+  }
+  return snapshot.accounts.reduce((sum, account) => sum + account.value * ownershipFactor(account, owner), 0);
+}
+
 export function projectAccount(account, months) {
   if (!account.isCurrent) {
     return [];
@@ -180,13 +251,20 @@ export function projectAccount(account, months) {
   const annualRate = Math.min(1, Math.max(-1, finiteNumber(account.annualRate)));
   const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1;
   const monthlyContribution = Math.max(0, finiteNumber(account.monthlyContribution));
-  const debt = finiteNumber(account.debt);
+  let debt = finiteNumber(account.debt);
   let grossValue = finiteNumber(account.grossValue);
   const values = [finiteNumber(account.currentValue)];
   for (let month = 1; month <= totalMonths; month += 1) {
     grossValue = grossValue * (1 + monthlyRate) + monthlyContribution;
+    if (account.amortizeLoan && debt > 0) {
+      debt = calculateLoanPayment({
+        annualLoanRate: account.annualLoanRate,
+        monthlyLoanPayment: account.monthlyLoanPayment,
+        loanOutstanding: debt
+      }, debt).nextOutstanding;
+    }
     const value = grossValue - debt;
-    if (!Number.isFinite(grossValue) || !Number.isFinite(value)) {
+    if (!Number.isFinite(grossValue) || !Number.isFinite(debt) || !Number.isFinite(value)) {
       throw new Error("La projection dépasse les capacités de calcul. Réduisez la durée, le rendement ou les montants saisis.");
     }
     values.push(value);
@@ -199,7 +277,7 @@ function inPeriod(snapshot, start, end) {
   return Number.isFinite(time) && (start === null || time >= start) && time <= end;
 }
 
-function historicalPoints(vault, account, start, end) {
+function historicalPoints(vault, account, start, end, owner) {
   const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
   return snapshots
     .filter(snapshot => inPeriod(snapshot, start, end))
@@ -208,9 +286,11 @@ function historicalPoints(vault, account, start, end) {
       const value = snapshotAccounts.find(candidate => (
         candidate.id === account.id && candidate.type === account.type
       ));
-      return value && Number.isFinite(value.value)
-        ? { date: snapshot.date, value: value.value }
-        : null;
+      if (!value || !Number.isFinite(value.value)) {
+        return null;
+      }
+      const factor = factorForOwner(value, owner);
+      return factor === null ? null : { date: snapshot.date, value: value.value * factor };
     })
     .filter(Boolean)
     .sort((left, right) => left.date.localeCompare(right.date));
@@ -226,14 +306,17 @@ function uniquePoints(points) {
   return [...byDate.values()].sort((left, right) => left.date.localeCompare(right.date));
 }
 
-function globalHistoricalPoints(vault, selected, filtered, start, end) {
+function globalHistoricalPoints(vault, selected, filtered, start, end, owner) {
   const selectedKeys = new Set(selected.map(account => account.key));
   const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
   return snapshots
     .filter(snapshot => inPeriod(snapshot, start, end))
     .map(snapshot => {
       if (!filtered) {
-        return Number.isFinite(snapshot.netWorth) ? { date: snapshot.date, value: snapshot.netWorth } : null;
+        const value = owner === "all" && Number.isFinite(snapshot.netWorth)
+          ? snapshot.netWorth
+          : owner === "all" ? null : ownerNetWorthFromSnapshot(snapshot, owner);
+        return Number.isFinite(value) ? { date: snapshot.date, value } : null;
       }
       if (!Array.isArray(snapshot.accounts)) {
         return null;
@@ -241,24 +324,54 @@ function globalHistoricalPoints(vault, selected, filtered, start, end) {
       const values = snapshot.accounts.filter(account => (
         selectedKeys.has(chartAccountKey(account.type, account.id)) && Number.isFinite(account.value)
       ));
-      return values.length ? {
+      if (!values.length) {
+        return null;
+      }
+      const factors = values.map(account => factorForOwner(account, owner));
+      if (factors.some(factor => factor === null)) {
+        return null;
+      }
+      return {
         date: snapshot.date,
-        value: values.reduce((sum, account) => sum + account.value, 0)
-      } : null;
+        value: values.reduce((sum, account, index) => sum + account.value * factors[index], 0)
+      };
     })
     .filter(Boolean)
     .sort((left, right) => left.date.localeCompare(right.date));
 }
 
+function snapshotHasOwnership(snapshot, owner) {
+  if (owner === "all") {
+    return true;
+  }
+  const key = owner === "user" ? "userNetWorth" : "partnerNetWorth";
+  if (Number.isFinite(snapshot[key])) {
+    return true;
+  }
+  return Array.isArray(snapshot.accounts) && snapshot.accounts.length > 0 && snapshot.accounts.every(account => (
+    Number.isFinite(account.partnerShare)
+  ));
+}
+
 export function buildChartData(vault, rawOptions = {}) {
   const options = normalizeChartOptions(rawOptions);
+  const owner = options.owner;
   const today = dateOnly(rawOptions.today ?? new Date());
   const months = options.duration * 12;
   const todayTime = today.getTime();
   const historyStart = options.mode === "history" ? addMonths(today, -months).getTime() : null;
   const accounts = getChartAccounts(vault);
   const selected = accounts.filter(account => isSelected(account, options));
-  const currentSelected = selected.filter(account => account.isCurrent);
+  const currentSelected = selected.filter(account => {
+    if (!account.isCurrent) {
+      return false;
+    }
+    if (owner === "all") {
+      return true;
+    }
+    const factor = factorForOwner(account, owner);
+    return factor !== null && factor > 0;
+  });
   const anyTypeSelected = CHART_TYPES.some(type => options.types[type.id] !== false);
   const excludedAccounts = accounts.filter(account => !isSelected(account, options));
   const filtered = !anyTypeSelected || excludedAccounts.length > 0;
@@ -267,17 +380,25 @@ export function buildChartData(vault, rawOptions = {}) {
   const projections = new Map();
   if (includeProjection) {
     for (const account of currentSelected) {
-      projections.set(account.key, projectAccount(account, months));
+      const ownedAccount = accountForOwner(account, owner);
+      if (ownedAccount) {
+        projections.set(account.key, projectAccount(ownedAccount, months));
+      }
     }
   }
   const series = [];
 
   if (options.showGlobal) {
-    const actualPoints = includeHistory ? globalHistoricalPoints(vault, selected, filtered, historyStart, todayTime) : [];
+    const actualPoints = includeHistory
+      ? globalHistoricalPoints(vault, selected, filtered, historyStart, todayTime, owner)
+      : [];
     if (currentSelected.length && includeProjection) {
       actualPoints.push({
         date: isoDate(today),
-        value: currentSelected.reduce((sum, account) => sum + account.currentValue, 0)
+        value: currentSelected.reduce((sum, account) => {
+          const ownedAccount = accountForOwner(account, owner);
+          return sum + (ownedAccount ? ownedAccount.currentValue : 0);
+        }, 0)
       });
     }
     const projectedPoints = includeProjection && currentSelected.length
@@ -295,7 +416,7 @@ export function buildChartData(vault, rawOptions = {}) {
       series.push({
         id: "global",
         key: "global",
-        label: filtered ? "Total des comptes cochés" : "Patrimoine global",
+        label: globalLabel(filtered, owner),
         type: "global",
         color: "#17233c",
         actualPoints: normalizedActual,
@@ -305,12 +426,13 @@ export function buildChartData(vault, rawOptions = {}) {
   }
 
   for (const account of selected) {
-    const actualPoints = includeHistory ? historicalPoints(vault, account, historyStart, todayTime) : [];
-    if (account.isCurrent && includeProjection) {
-      actualPoints.push({ date: isoDate(today), value: account.currentValue });
+    const actualPoints = includeHistory ? historicalPoints(vault, account, historyStart, todayTime, owner) : [];
+    const ownedAccount = accountForOwner(account, owner);
+    if (includeProjection && projections.has(account.key) && ownedAccount) {
+      actualPoints.push({ date: isoDate(today), value: ownedAccount.currentValue });
     }
     const values = projections.get(account.key) || [];
-    const projectedPoints = includeProjection && account.isCurrent
+    const projectedPoints = includeProjection && projections.has(account.key)
       ? values.slice(1).map((value, index) => ({
         date: isoDate(addMonths(today, index + 1)),
         value
@@ -344,7 +466,15 @@ export function buildChartData(vault, rawOptions = {}) {
   const snapshots = Array.isArray(vault.snapshots) ? vault.snapshots : [];
 
   return {
-    accounts: accounts.map(account => ({ ...account, selected: isSelected(account, options) })),
+    accounts: accounts.map(account => {
+      const factor = factorForOwner(account, owner);
+      return {
+        ...account,
+        selected: isSelected(account, options),
+        ownerValue: account.currentValue === null || factor === null ? null : account.currentValue * factor,
+        hasOwnershipData: owner === "all" || factor !== null
+      };
+    }),
     series,
     options,
     filtered,
@@ -352,6 +482,12 @@ export function buildChartData(vault, rawOptions = {}) {
     endDate,
     hasHistory: snapshots.length > 0,
     hasDetailedHistory: snapshots.some(snapshot => Array.isArray(snapshot.accounts)),
+    hasOwnershipHistory: owner === "all" || snapshots.some(snapshot => snapshotHasOwnership(snapshot, owner)),
+    hasIncompleteOwnershipHistory: owner !== "all" && snapshots.some(snapshot => !snapshotHasOwnership(snapshot, owner)),
+    hasLoanShortfall: currentSelected.some(account => {
+      const ownedAccount = accountForOwner(account, owner);
+      return ownedAccount?.type === "properties" && calculateLoanPayment(ownedAccount, ownedAccount.debt).shortfall > 0;
+    }),
     hasProjection: currentSelected.length > 0 && includeProjection
   };
 }

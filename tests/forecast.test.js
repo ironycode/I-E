@@ -91,7 +91,7 @@ test("capitalise le rendement annuel et ajoute les versements en fin de mois", (
   assert.deepEqual(zeroRate, [1000, 1100, 1200, 1300]);
 });
 
-test("projète les investissements et la valeur nette immobilière avec une dette constante", () => {
+test("projète les investissements et conserve une dette sans hypothèse de crédit", () => {
   const investment = projectAccount({
     isCurrent: true,
     currentValue: 1200,
@@ -310,4 +310,137 @@ test("normalise les identifiants de comptes et les dates invalides sans planter"
   const data = buildChartData(vault, { today: TODAY, duration: 1, mode: "combined" });
   assert.equal(data.series.length, 2);
   assert.ok(data.series.every(candidate => candidate.actualPoints.every(point => point.date !== "invalide")));
+});
+
+test("applique les quotes-parts aux courbes actuelles et projetées", () => {
+  const vault = fixture();
+  vault.savings[0].partnerShare = 0.5;
+  vault.investments[0].partnerShare = 0.25;
+  vault.properties[0].partnerShare = 0.5;
+  vault.properties[0].annualLoanRate = 0.12;
+  vault.properties[0].monthlyLoanPayment = 1000;
+  const options = { today: TODAY, duration: 1, mode: "projection" };
+  const all = buildChartData(vault, options);
+  const user = buildChartData(vault, { ...options, owner: "user" });
+  const partner = buildChartData(vault, { ...options, owner: "partner" });
+  closeTo(series(all, "global").actualPoints[0].value, 152200);
+  closeTo(series(user, "global").actualPoints[0].value, 76400);
+  closeTo(series(partner, "global").actualPoints[0].value, 75800);
+  closeTo(series(user, "global").actualPoints[0].value + series(partner, "global").actualPoints[0].value,
+    series(all, "global").actualPoints[0].value);
+  assert.equal(series(user, "global").label, "Patrimoine global · à toi");
+  assert.equal(series(partner, "global").label, "Patrimoine global · compagne");
+  closeTo(series(user, "savings:savings-1").actualPoints[0].value, 500);
+  closeTo(series(user, "investments:investment-1").actualPoints[0].value, 900);
+  closeTo(series(partner, "properties:property-1").actualPoints[0].value, 75000);
+  closeTo(series(partner, "properties:property-1").projectedPoints[0].value,
+    series(all, "properties:property-1").projectedPoints[0].value / 2);
+  for (let month = 0; month < 12; month += 1) {
+    closeTo(series(user, "global").projectedPoints[month].value,
+      series(user, "savings:savings-1").projectedPoints[month].value
+      + series(user, "investments:investment-1").projectedPoints[month].value
+      + series(user, "properties:property-1").projectedPoints[month].value);
+  }
+  assert.equal(user.accounts.find(account => account.key === "savings:savings-1").ownerValue, 500);
+});
+
+test("amortit le capital restant dû et plafonne la dernière échéance projetée", () => {
+  const values = projectAccount({
+    isCurrent: true,
+    currentValue: -1000,
+    grossValue: 0,
+    annualRate: 0,
+    monthlyContribution: 0,
+    debt: 1000,
+    annualLoanRate: 0.12,
+    monthlyLoanPayment: 500,
+    amortizeLoan: true
+  }, 3);
+  closeTo(values[0], -1000);
+  closeTo(values[1], -510);
+  closeTo(values[2], -15.1);
+  closeTo(values[3], 0);
+});
+
+test("signale une mensualité insuffisante dans les projections", () => {
+  const vault = normalizeVault({ properties: [{
+    id: "property-1",
+    name: "Maison",
+    currentValue: 100000,
+    loanOutstanding: 10000,
+    annualLoanRate: 0.12,
+    monthlyLoanPayment: 50
+  }] });
+  const data = buildChartData(vault, { today: TODAY, duration: 1, mode: "projection" });
+  assert.equal(data.hasLoanShortfall, true);
+  closeTo(series(data, "properties:property-1").projectedPoints[0].value, 89950);
+});
+
+test("utilise la quote-part de chaque instantané et ignore les anciennes données inconnues", () => {
+  const vault = normalizeVault({
+    savings: [{ id: "s", name: "Compte", balance: 1000, partnerShare: 0.5 }],
+    snapshots: [
+      { date: "2025-01-15", netWorth: 1000, savings: 1000, investments: 0, realEstate: 0, debt: 0 },
+      {
+        date: "2025-02-15",
+        netWorth: 1000,
+        userNetWorth: 500,
+        partnerNetWorth: 500,
+        accounts: [{ id: "s", type: "savings", name: "Compte", value: 1000, partnerShare: 0.5 }]
+      },
+      {
+        date: "2025-03-15",
+        netWorth: 1000,
+        userNetWorth: 750,
+        partnerNetWorth: 250,
+        accounts: [{ id: "s", type: "savings", name: "Compte", value: 1000, partnerShare: 0.25 }]
+      }
+    ]
+  });
+  const options = { today: TODAY, duration: 2, mode: "history" };
+  const all = buildChartData(vault, options);
+  assert.deepEqual(series(all, "global").actualPoints.map(point => point.value), [1000, 1000, 1000]);
+  const user = buildChartData(vault, { ...options, owner: "user" });
+  assert.deepEqual(series(user, "global").actualPoints, [
+    { date: "2025-02-15", value: 500 },
+    { date: "2025-03-15", value: 750 }
+  ]);
+  assert.deepEqual(series(user, "savings:s").actualPoints, series(user, "global").actualPoints);
+  const partner = buildChartData(vault, { ...options, owner: "partner" });
+  assert.deepEqual(series(partner, "global").actualPoints.map(point => point.value), [500, 250]);
+  assert.equal(user.hasOwnershipHistory, true);
+  assert.equal(user.hasIncompleteOwnershipHistory, true);
+  assert.equal(all.hasIncompleteOwnershipHistory, false);
+});
+
+test("ne crée pas de total filtré partiel lorsqu’une quote-part sélectionnée est absente", () => {
+  const vault = normalizeVault({
+    savings: [
+      { id: "a", name: "Compte A", balance: 100, partnerShare: 0.5 },
+      { id: "b", name: "Compte B", balance: 200, partnerShare: 0.25 },
+      { id: "c", name: "Compte C", balance: 999, partnerShare: 0 }
+    ],
+    snapshots: [{
+      date: "2025-01-15",
+      netWorth: 300,
+      accounts: [
+        { id: "a", type: "savings", name: "Compte A", value: 100, partnerShare: 0.5 },
+        { id: "b", type: "savings", name: "Compte B", value: 200 }
+      ]
+    }]
+  });
+  const options = {
+    today: TODAY,
+    duration: 2,
+    mode: "history",
+    accounts: { "savings:c": false }
+  };
+  const all = buildChartData(vault, options);
+  assert.deepEqual(series(all, "global").actualPoints, [{ date: "2025-01-15", value: 300 }]);
+  const user = buildChartData(vault, { ...options, owner: "user" });
+  assert.equal(user.filtered, true);
+  assert.equal(user.series.some(candidate => candidate.id === "global"), false);
+  assert.deepEqual(series(user, "savings:a").actualPoints, [{ date: "2025-01-15", value: 50 }]);
+  assert.equal(user.series.some(candidate => candidate.id === "savings:b"), false);
+  assert.equal(user.hasIncompleteOwnershipHistory, true);
 });

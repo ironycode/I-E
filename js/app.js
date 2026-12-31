@@ -314,12 +314,14 @@ async function handleItemSubmit() {
     const collection = COLLECTIONS[type];
     const existing = id ? state.vault[collection].find(candidate => candidate.id === id) : null;
     const payload = { ...existing, ...data, id: id || undefined };
+    payload.partnerShare = Number(data.partnerShare || 0) / 100;
     if (type === "savings" || type === "investments") {
       payload.annualReturnRate = Number(data.annualReturnRate || 0) / 100;
     }
     if (type === "properties") {
       payload.vacancyRate = Number(data.vacancyRate || 0) / 100;
       payload.annualGrowthRate = Number(data.annualGrowthRate || 0) / 100;
+      payload.annualLoanRate = Number(data.annualLoanRate || 0) / 100;
     }
     if (type === "investments") {
       payload.updatedAt = new Date().toISOString();
@@ -462,6 +464,7 @@ async function handleForm(form) {
     state.chart = normalizeChartOptions({
       duration: data.duration,
       mode: data.mode,
+      owner: data.owner,
       showGlobal: data.showGlobal === "on",
       types,
       accounts

@@ -2,12 +2,13 @@ import { upsertVaultItem } from "./model.js";
 
 export const CSV_SCHEMAS = {
   savings: {
-    columns: ["name", "balance", "annual_return_rate", "monthly_contribution", "goal_amount", "goal_date"],
+    columns: ["name", "balance", "partner_share", "annual_return_rate", "monthly_contribution", "goal_amount", "goal_date"],
     requiredColumns: ["name", "balance", "goal_amount", "goal_date"],
-    example: { name: "Livret A", balance: "5000", annual_return_rate: "0.03", monthly_contribution: "100", goal_amount: "10000", goal_date: "2030-01-01" },
+    example: { name: "Livret A", balance: "5000", partner_share: "0", annual_return_rate: "0.03", monthly_contribution: "100", goal_amount: "10000", goal_date: "2030-01-01" },
     rows: vault => vault.savings.map(account => ({
       name: account.name,
       balance: account.balance,
+      partner_share: account.partnerShare,
       annual_return_rate: account.annualReturnRate,
       monthly_contribution: account.monthlyContribution,
       goal_amount: account.goalAmount,
@@ -16,6 +17,7 @@ export const CSV_SCHEMAS = {
     create: row => ({
       name: requiredText(row.name, "name"),
       balance: requiredNumber(row.balance, "balance"),
+      partnerShare: optionalNumber(row.partner_share),
       annualReturnRate: optionalNumber(row.annual_return_rate),
       monthlyContribution: optionalNumber(row.monthly_contribution),
       goalAmount: optionalNumber(row.goal_amount),
@@ -23,15 +25,16 @@ export const CSV_SCHEMAS = {
     })
   },
   investments: {
-    columns: ["name", "type", "quantity", "purchase_price", "current_price", "annual_return_rate", "currency"],
+    columns: ["name", "type", "quantity", "purchase_price", "current_price", "partner_share", "annual_return_rate", "currency"],
     requiredColumns: ["name", "type", "quantity", "purchase_price", "current_price", "currency"],
-    example: { name: "ETF Monde", type: "etf", quantity: "10", purchase_price: "100", current_price: "120", annual_return_rate: "0.07", currency: "EUR" },
+    example: { name: "ETF Monde", type: "etf", quantity: "10", purchase_price: "100", current_price: "120", partner_share: "0", annual_return_rate: "0.07", currency: "EUR" },
     rows: vault => vault.investments.map(investment => ({
       name: investment.name,
       type: investment.type,
       quantity: investment.quantity,
       purchase_price: investment.purchasePrice,
       current_price: investment.currentPrice,
+      partner_share: investment.partnerShare,
       annual_return_rate: investment.annualReturnRate,
       currency: investment.currency
     })),
@@ -41,6 +44,7 @@ export const CSV_SCHEMAS = {
       quantity: requiredNumber(row.quantity, "quantity"),
       purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
       currentPrice: requiredNumber(row.current_price, "current_price"),
+      partnerShare: optionalNumber(row.partner_share),
       annualReturnRate: optionalNumber(row.annual_return_rate),
       currency: (row.currency || "EUR").toUpperCase()
     })
@@ -53,9 +57,11 @@ export const CSV_SCHEMAS = {
       "purchase_price",
       "purchase_expenses",
       "current_value",
+      "partner_share",
       "annual_growth_rate",
       "loan_amount",
       "loan_outstanding",
+      "annual_loan_rate",
       "monthly_loan_payment",
       "monthly_rent",
       "monthly_charges",
@@ -82,9 +88,11 @@ export const CSV_SCHEMAS = {
       purchase_price: "200000",
       purchase_expenses: "10000",
       current_value: "230000",
+      partner_share: "0",
       annual_growth_rate: "0.02",
       loan_amount: "150000",
       loan_outstanding: "120000",
+      annual_loan_rate: "0.03",
       monthly_loan_payment: "700",
       monthly_rent: "900",
       monthly_charges: "100",
@@ -97,9 +105,11 @@ export const CSV_SCHEMAS = {
       purchase_price: property.purchasePrice,
       purchase_expenses: property.purchaseExpenses,
       current_value: property.currentValue,
+      partner_share: property.partnerShare,
       annual_growth_rate: property.annualGrowthRate,
       loan_amount: property.loanAmount,
       loan_outstanding: property.loanOutstanding,
+      annual_loan_rate: property.annualLoanRate,
       monthly_loan_payment: property.monthlyLoanPayment,
       monthly_rent: property.monthlyRent,
       monthly_charges: property.monthlyCharges,
@@ -116,9 +126,11 @@ export const CSV_SCHEMAS = {
         purchasePrice: requiredNumber(row.purchase_price, "purchase_price"),
         purchaseExpenses: optionalNumber(row.purchase_expenses),
         currentValue: requiredNumber(row.current_value, "current_value"),
+        partnerShare: optionalNumber(row.partner_share),
         annualGrowthRate: optionalNumber(row.annual_growth_rate),
         loanAmount: optionalNumber(row.loan_amount),
         loanOutstanding: optionalNumber(row.loan_outstanding),
+        annualLoanRate: optionalNumber(row.annual_loan_rate),
         monthlyLoanPayment: optionalNumber(row.monthly_loan_payment),
         monthlyRent: optionalNumber(row.monthly_rent),
         monthlyCharges: optionalNumber(row.monthly_charges),
